@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Review project decisions against their original evidence.">
+  <title>Decision Ledger · Review</title>
+  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/app.css">
+  <script src="/static/app.js" defer></script>
+  <script src="/static/workspace.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <aside class="rail" aria-label="Main navigation">
+    <a class="brand" href="/" aria-label="Decision Ledger home">d<span>.</span></a>
+    <button class="nav-button active" id="nav-review" aria-label="Review inbox" aria-current="page"><span aria-hidden="true">▤</span>Review</button>
+    <button class="nav-button" id="nav-history" aria-label="Approved history"><span aria-hidden="true">✓</span>History</button>
+    <button class="nav-button" id="nav-timeline" aria-label="Decision timeline"><span aria-hidden="true">↗</span>Timeline</button>
+    <button class="nav-button" id="nav-questions" aria-label="Ask a question"><span aria-hidden="true">?</span>Questions</button>
+    <button class="nav-button" id="nav-tasks" aria-label="Import tasks"><span aria-hidden="true">⇄</span>Tasks</button>
+    <div class="rail-bottom" aria-hidden="true">DL</div>
+  </aside>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="wordmark">DECISION LEDGER <span>/</span> <span class="breadcrumb" id="breadcrumb">Review inbox</span></div>
+      <div class="identity"><span class="connection-dot"></span><span id="reviewer-name">Local reviewer</span><span class="identity-note">Declared demo identity</span></div>
+    </header>
+    <main id="main">
+      <section class="page-heading">
+        <div><div class="eyebrow">PROJECT DECISION HISTORY</div><h1 id="page-title">Decision review</h1><p id="page-description">Check the evidence, refine the proposal, and decide what enters the history.</p></div>
+        <span class="sample-badge" id="sample-badge" hidden>Synthetic sample data</span>
+      </section>
+      <section class="summary" aria-label="Review totals">
+        <button class="summary-item" data-filter="pending"><span class="summary-label"><i class="status-dot pending"></i>Awaiting review</span><strong id="count-pending">—</strong></button>
+        <button class="summary-item" data-filter="approved"><span class="summary-label"><i class="status-dot approved"></i>Approved</span><strong id="count-approved">—</strong></button>
+        <button class="summary-item" data-filter="rejected"><span class="summary-label"><i class="status-dot rejected"></i>Rejected</span><strong id="count-rejected">—</strong></button>
+        <div class="summary-note"><span id="analysis-summary">Loading saved records…</span><span>Original proposals remain preserved.</span></div>
+      </section>
+      <div class="notice" id="notice" role="status" hidden><span id="notice-text"></span><div class="notice-actions"><button id="retry-action" hidden>Retry same action</button><button id="reload-action" hidden>Reload latest</button></div></div>
+      <section class="workbench" aria-label="Candidate review workspace">
+        <aside class="queue">
+          <div class="queue-header"><h2 id="queue-title">Review inbox</h2><button id="refresh" class="icon-button" aria-label="Refresh saved records" title="Refresh saved records">↻</button></div>
+          <div class="filter-tabs" id="filters" aria-label="Filter candidates">
+            <button data-state="pending" class="selected" aria-pressed="true">Pending</button>
+            <button data-state="all" aria-pressed="false">All</button>
+            <button data-state="rejected" aria-pressed="false">Rejected</button>
+          </div>
+          <div id="candidate-list" class="candidate-list" aria-live="polite"><p class="queue-empty">Loading candidates…</p></div>
+          <button id="load-more" class="load-more" hidden>Load more candidates</button>
+          <div class="queue-footer">Approval adds a record to history.<br>Saving edits keeps it pending.</div>
+        </aside>
+        <article id="detail" class="detail" aria-live="polite">
+          <div class="empty-detail"><span class="empty-mark" aria-hidden="true">↗</span><h2>Select a proposal</h2><p>Its original evidence and review details will appear here.</p></div>
+        </article>
+      </section>
+      <section id="questions-panel" class="workspace-panel" aria-label="Questions about approved history" hidden>
+        <div class="panel-intro"><h2>Ask the approved record</h2><p>Answers use a captured set of approved decisions and their sources. Reviewer additions remain labelled.</p></div>
+        <form id="question-form"><label for="question-text">Your question</label><textarea id="question-text" maxlength="2000" required placeholder="Why was repository import moved into a worker?"></textarea><div class="panel-actions"><span id="answer-connection">Checking answer service…</span><button class="button primary" id="ask-question" type="submit">Ask question</button></div></form>
+        <div id="question-result" aria-live="polite"></div>
+      </section>
+      <section id="tasks-panel" class="workspace-panel" aria-label="Source synchronization and tasks" hidden>
+        <div class="panel-intro"><h2>Source synchronization</h2><p>Task states and coverage come from the configured worker service.</p></div>
+        <div class="panel-actions"><span id="task-connection">Checking task service…</span><div><button id="refresh-tasks" class="button">Refresh tasks</button> <button id="sync-source" class="button primary" disabled>Sync configured source</button></div></div>
+        <div id="coverage-summary" class="coverage-box" aria-live="polite"></div>
+        <div id="task-notice" class="task-notice" role="status" hidden></div>
+        <button id="confirm-task-action" class="button" hidden>Confirm same request</button>
+        <div class="task-workspace"><div><div id="task-list" aria-live="polite"></div><button id="more-tasks" class="button" hidden>Load more tasks</button></div><article id="task-detail" aria-live="polite"><p>Select a task to inspect its progress and attempts.</p></article></div>
+      </section>
+      <footer class="page-footer"><span>Evidence first. Every review keeps its own record.</span><span>Source time and review time are shown separately.</span></footer>
+    </main>
+  </div>
+</body>
+</html>

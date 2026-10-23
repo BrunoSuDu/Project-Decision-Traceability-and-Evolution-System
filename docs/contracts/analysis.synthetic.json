@@ -1,0 +1,66 @@
+{
+  "contract_version": "0.1",
+  "id": "demo-run-01",
+  "analysis_key": "6ad8ed29bc29ac179a7ee92d2d1f4f2053e3ef466e5550517cf2be4a78ffb3a6",
+  "key_algorithm": "b-canonical-json-v1",
+  "config_digest": "b7fb9fd18cb75a3a61a23567c6750d1eb301d3b1fe20d5c43ad6b458a54eca59",
+  "analysed_revision": "1111111111111111111111111111111111111111",
+  "analysed_at": "2026-10-01T10:00:00+00:00",
+  "analysis_config": {
+    "provider": "synthetic_fixture",
+    "requested_model": "not-used",
+    "actual_model": null,
+    "prompt_version": "synthetic-v1",
+    "analyser_version": "demo-v1"
+  },
+  "change_set": {
+    "id": "demo-change-set-01",
+    "repo_id": "sample-project",
+    "branch": "main",
+    "commits": [
+      {
+        "revision": "1111111111111111111111111111111111111111",
+        "source_time": "2026-09-18T09:20:00+00:00"
+      }
+    ],
+    "explicit_references": [],
+    "evidence_ids": [
+      "demo-evidence-01"
+    ],
+    "input_digest": "0dfbefd31290dd3dbd6cd1509b327e2524a10826f42162735f58d1ce77125cf2",
+    "synthetic": true
+  },
+  "evidence": [
+    {
+      "id": "demo-evidence-01",
+      "repo_id": "sample-project",
+      "branch": "main",
+      "kind": "diff",
+      "revision": "1111111111111111111111111111111111111111",
+      "locator": {
+        "path": "pipeline/import.py"
+      },
+      "content": "- result = import_repository(source)\n- return result\n+ task = queue_import(source)\n+ return {\"task_id\": task.id}\n",
+      "availability": "available",
+      "limitation": null,
+      "source_time": "2026-09-18T09:20:00+00:00",
+      "synthetic": true
+    }
+  ],
+  "candidates": [
+    {
+      "title": "Run repository imports in a background worker",
+      "description": "Repository imports move from the web request into a separate worker entry point.",
+      "reason": {
+        "text": null,
+        "evidence_ids": [],
+        "status": "unknown"
+      },
+      "evidence_ids": [
+        "demo-evidence-01"
+      ]
+    }
+  ],
+  "original_ai_output": "{\"candidates\": [{\"title\": \"Run repository imports in a background worker\", \"description\": \"Repository imports move from the web request into a separate worker entry point.\", \"reason\": {\"text\": null, \"status\": \"unknown\", \"evidence_ids\": []}, \"evidence_ids\": [\"demo-evidence-01\"]}]}",
+  "synthetic": true
+}

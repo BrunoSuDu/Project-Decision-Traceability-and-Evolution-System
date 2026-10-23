@@ -5,8 +5,8 @@ Checkpoint: 2026-10-23, Europe/London. Owners are unassigned unless explicitly c
 | ID | Finding | Status | Next evidence / owner |
 | --- | --- | --- | --- |
 | OF-01 | The workbook Architecture sheet still has pending drawing paths | Open; three Markdown view drafts now exist | Team review, then an authorized workbook update; unassigned |
-| OF-02 | Setup has moved to chore/project-bootstrap; extractor commit aec64cc is verified; approved documentation commit is pending at the pre-commit checkpoint | Commit preparation in progress; integration review remains open | Verify the second commit, then publish/review only within later authorization; unassigned |
-| OF-03 | develop is local only and has no upstream | Open | Publish and configure tracking only within an authorized push scope; unassigned |
+| OF-02 | Both initial commits were published and integrated through PR #1 at a8b4d58 | Resolved under the user's explicit initialization-only review exception | Normal teammate review remains required for later PRs; see the session backfill |
+| OF-03 | develop was published, configured with origin/develop and synchronized to the PR #1 merge | Resolved at the verified merge checkpoint | No further remote action performed during work-plan authoring |
 | OF-04 | Four useful files were reused from local origin/bosscat; branch/team ownership is unconfirmed | Reuse authorized in current chat; integration limited to four files | Confirm attribution/team ownership before team-level acceptance; unassigned |
 | OF-05 | Product implementation beyond initial Git extraction is absent | Open | Incremental implementation and requirement-linked evidence; unassigned |
 | OF-06 | The PoC demonstration repository/branch is not selected in the available package | Open | Named small repository, branch, snapshot and representative history; unassigned |
@@ -16,6 +16,7 @@ Checkpoint: 2026-10-23, Europe/London. Owners are unassigned unless explicitly c
 | OF-10 | ADR-0001 rationale is a new proposal explaining an existing workbook structure | Proposed | Team decision with actual reviewer/date and alternatives; unassigned |
 | OF-11 | Text-document/discussion ingestion, grouping and provenance need implementation | Open; FR-01/FR-02/NFR-05 | Source IDs, exact revisions, explicit grouping and missing-source cases; unassigned |
 | OF-12 | Requester identity and wider team adoption were not explicitly confirmed in this chat | Unconfirmed | Confirm names/approvers when recording their contributions; unassigned |
+| OF-13 | The detailed Portuguese work plan uses A/B/C placeholders; names, availability, dates, source selection and final contracts are not confirmed | Proposed allocation | Team to complete M0 in the [work plan](../planning/PLANO_TRABALHO_EQUIPA_PT.md) |
 
 ## Resolved in the setup
 

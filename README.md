@@ -27,6 +27,7 @@ Four pipeline files were imported selectively from the locally stored origin/bos
 | [Session template](docs/memory/sessions/TEMPLATE.md) | Concise records of authorized work |
 | [Acceptance plan](docs/validation/ACCEPTANCE.md) | Requirement-linked checks and observed results |
 | [Local operation](docs/runbooks/LOCAL_RUN.md) | Available extractor operation and future PoC runbook requirements |
+| [Three-member work plan (Portuguese)](docs/planning/PLANO_TRABALHO_EQUIPA_PT.md) | Detailed A/B/C responsibilities, work packages, interfaces, milestones and acceptance |
 
 The existing engineering workbook remains unchanged. Its Architecture sheet still has pending drawing links; the Markdown views are drafts for review before updating that register.
 
@@ -62,7 +63,7 @@ main holds stable releases; develop is the integration branch. Use a task branch
 
 Use Conventional Commits such as docs(architecture): clarify source-time semantics or fix(import): preserve Unicode file paths. Reference actual issues/PRs where available. Issue/PR references are useful to the planned change-set grouping; commit type alone never establishes a decision.
 
-At the setup checkpoint develop exists only locally, with no upstream or publication. GitHub review rules, CI enforcement and deployment protections have not been configured or verified by these documents.
+The initial work was published and merged into develop through PR #1 at a8b4d58. The user explicitly waived the additional teammate-review requirement for that initialization only; later PRs retain the normal review policy. GitHub review protections, CI enforcement and deployment protections are not established by these documents.
 
 ## Working with AI
 

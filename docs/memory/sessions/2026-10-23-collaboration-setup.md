@@ -141,3 +141,107 @@ Created and verified local commit aec64cc9fdea937f791822438a0d55f4a9d7a9c4 with 
 Refreshed the README wording, current state and OF-02 to distinguish the verified feature commit from the still-pending documentation commit. This update belongs to the already approved second commit; it is not an additional log-only commit. main and develop remain at e8db93b, and no push or remote write occurred.
 
 Final commit preparation cutoff: the exact remaining subject is docs: establish IACD project workflow and engineering records; its 13 paths are listed in COMMIT-01. Next, verify refreshed documentation links/whitespace, source workbook hash and exact staged paths; stage and commit those paths only. The second commit's outcome and hash are pending. After success perform read-only verification and report in chat; defer those final outcomes and reply to the next authorized write session. Do not create a third commit to store them.
+
+## BACKFILL-01: verified commits, publication and initialization merge
+
+Recorded checkpoint: 2026-10-23T16:05:56+01:00, Europe/London, at the next authorized documentation task. Original chat send times are unavailable; the merge timestamp below is a GitHub event time. Requester identity remains unconfirmed. This is a backfill from available chat/tool evidence, not a reconstructed transcript.
+
+- Verified documentation commit 7af26e76748485c56c511bdd9e5b69e8a6c4c218 with the approved subject and 13 paths. Together with aec64cc, this tracked all 18 approved files. The workbook content remained unchanged and the worktree was clean.
+- The user requested "ok推送". Pushed chore/project-bootstrap to its same-named remote branch, set upstream and verified the remote head at 7af26e7 with zero ahead/behind difference. No additional commit was created.
+- The user then requested completion of develop setup. Published develop at the original e8db93b baseline and created PR #1, chore/project-bootstrap -> develop. No registered checks/statuses or teammate reviews were present at that observation, so integration initially waited for review.
+- The user explicitly authorized: "这次初始化作为例外，直接合并 PR #1". This is a one-time initialization exception, not a permanent rule change or a teammate approval.
+- PR #1 merged at 2026-10-23T14:29:42Z into a8b4d5886527799aae5d308186334c913fe910d0. The merge commit records the exception. Verified that its tree matched the approved head and main remained at e8db93b.
+- Fetched the develop ref, switched to develop and fast-forwarded to origin/develop at a8b4d58. Final tracked, staged and untracked status was clean. No extra log-only commit, branch deletion or deployment occurred.
+- The GitHub connector could not access the repository, so the authorized PR/merge operations used existing Git authentication in process memory. No credential value was printed or written to a file.
+
+Exact final replies available in chat are preserved below; their original send timestamps are unknown.
+
+### Final reply after the two local commits
+
+~~~text
+已在 `chore/project-bootstrap` 完成两次 Conventional Commits：
+
+- `aec64cc` — `feat(import): add Git history extractor and acceptance checks`
+- `7af26e7` — `docs: establish IACD project workflow and engineering records`
+
+全部 18 个文件已纳入提交，原有工程表内容未变。**工作区干净，未推送，`main` 和 `develop` 未变。**
+
+按记录规范，最终提交结果将在下次获授权的写入会话补记。
+~~~
+
+### Final reply after pushing the task branch
+
+~~~text
+已推送到远程分支 [chore/project-bootstrap](https://github.com/BrunoSuDu/Project-Decision-Traceability-and-Evolution-System/tree/chore/project-bootstrap)。
+
+- 两个提交 `aec64cc`、`7af26e7` 均已上传。
+- 已设置上游，本地与远程同步，工作区干净。
+- 未创建 PR 或合并。
+
+推送结果待下次文档写入时补记。
+~~~
+
+### Final reply after the authorized initialization merge
+
+~~~text
+已完成，[PR #1](https://github.com/BrunoSuDu/Project-Decision-Traceability-and-Evolution-System/pull/1) 已合并到 `develop`，合并提交为 `a8b4d58`。
+
+- 本地已切换到 `develop`，与 GitHub 同步。
+- 全部改动都已进入 `develop`。
+- `main` 未改动，工作区干净。
+
+你可以安心去上课了。
+~~~
+
+## PLAN-01: detailed Portuguese three-member work plan
+
+The user first accepted the A/B/C responsibility split and then requested:
+
+> 可以做详细一点，打印可以用中文 但是输出一个葡萄牙语的md
+
+Scope: author a detailed European Portuguese Markdown plan, respond in Chinese, and maintain the relevant documentation records. No application implementation, commit, push, PR or deployment is authorized by this request.
+
+- Intake: clean develop and local origin/develop at a8b4d58; main at e8db93b. Snapshotted hashes of the 19 existing non-.git repository files in session memory for preservation checks.
+- Created local docs/team-work-plan from develop. No remote operation was performed.
+- Added [PLANO_TRABALHO_EQUIPA_PT.md](../../planning/PLANO_TRABALHO_EQUIPA_PT.md), with 18 work packages, milestones M0-M4, proposed shared records/interfaces, all 19 requirement/constraint mappings, cross-review, acceptance and first-action checklists.
+- Kept A/B/C as placeholders. Names, availability, dates, technology products and final interface contracts are not invented or treated as agreed implementation.
+- Updated README navigation, current state and OF-02/OF-03/OF-13; this also repairs the previously deferred commit/push/merge handoff.
+- A whole-file state replacement patch was rejected because it targeted the same path twice; no deletion occurred. Retried as a single update successfully.
+- Application code, tests, the workbook and course material are outside this task's edit scope. The earlier seven passing extractor checks are not being rerun or presented as validation of the proposed work plan.
+
+Document validation and final preservation/status results will be appended after inspection. The detailed allocation remains a proposal for team confirmation.
+
+### PLAN-01 verification and handoff
+
+Recorded checkpoint: 2026-10-23T16:13:44+01:00, Europe/London. Actor: assistant; requester identity remains unconfirmed.
+
+- Executed an inline Python standard-library documentation validator with python -B -X utf8 -. All 13 Markdown files decoded successfully, all 67 checked repository-relative links resolved, and code fences were balanced. The Portuguese deliverable has no Chinese text; its table columns, whitespace and final newline passed inspection.
+- Verified 18 unique A/B/C work packages, five milestones M0-M4, all 11 responsibility IDs and all 19 requirement/constraint rows matched to AC-01 through AC-19. Compared the mapping with the existing acceptance plan; FR-10 remains excluded. Inspected the proposed dependencies, initial parallel work, preservation rules and distinction between plans and verified implementation.
+- Hash comparison with the intake snapshot found only the four intended existing Markdown files changed: README, current state, open findings and this session. The Portuguese plan is the only new file; nothing was removed. All remaining 15 original files, including application code, tests, instructions, other documents and the workbook, were byte-for-byte unchanged. Workbook SHA-256: 377ca1e683b51fcff76695e86dadf247e762fe9b152309744186002df8b97f7c.
+- Verified that this session's previous committed history remains an unchanged prefix after normalizing checkout line endings. No previous session entry was rewritten.
+- git diff --check passed. The index was empty; HEAD and local develop remained at a8b4d5886527799aae5d308186334c913fe910d0, main at e8db93bef6ace2dab5bf57f42903d1c4747fe6de. The current branch is docs/team-work-plan with the five intended local documentation changes. No new commit, push, PR or remote operation occurred.
+- No application tests, container build or service startup were run for this documentation-only change. Names, availability, actual dates, demonstration source, final contracts and technology choices remain open for team agreement. The next useful activity is M0, followed by the first integrated import-analysis-review cycle.
+
+After recording this result, perform a final read-only status/diff check. Do not create a log-only commit or extend the task into application implementation.
+
+## PLAN-COMMIT-01: authorized work-plan commit and push
+
+Recorded checkpoint: 2026-10-23T19:56:19+01:00, Europe/London. Requester identity: unconfirmed. The intervening request for an unchanged-content Chinese translation was fulfilled in chat only; no Chinese document was added and the Portuguese file was not edited.
+
+Current user authorization, verbatim:
+
+> ok 现在有什么是待提交的吗？有的话 convolutional commit然后 push
+
+Interpreted the requested commit convention as Conventional Commits, consistent with AGENTS.md and the user's earlier requests. Authorized scope: commit the pending work and push its task branch. PR creation, merge and deployment are outside this request.
+
+- Inspected branch, HEAD, tracked/staged differences, all untracked paths, index flags, remote URL and upstream before mutations. Current branch docs/team-work-plan and HEAD a8b4d58; five intended documentation paths pending, no staged content, no unusual index flags, and no configured upstream.
+- Reviewed the four tracked diffs and the Portuguese deliverable available in the preceding read-only translation turn. Its pre-commit SHA-256 is b8e0173a9c5737032155791920c56e633dd31c998fef46e43e347fc85b9c94b8. No application code, test, workbook or instruction changes are pending.
+- Exact commit scope: README.md; docs/planning/PLANO_TRABALHO_EQUIPA_PT.md; docs/memory/PROJECT_STATE.md; docs/memory/OPEN_FINDINGS.md; docs/memory/sessions/2026-10-23-collaboration-setup.md.
+- Commit subject: docs(planning): add detailed Portuguese team work plan. This is documentation work, so docs is the applicable type.
+- Refresh this pre-commit state, check documentation/links, verify exact staged paths, then create one commit and push docs/team-work-plan to origin with upstream tracking. No force push or integration is planned.
+
+Commit and push outcomes are pending at this checkpoint. After successful execution, report the actual hash, remote branch and clean/synchronized status in chat. Under the memory rules, backfill final outcomes during the next authorized write task without creating an extra log-only commit.
+
+Pre-commit verification at 2026-10-23T19:57:53+01:00: the inline Python documentation validator passed for all 13 Markdown files and 67 relative links, balanced fences, the 18 work packages and 19 requirement/acceptance mappings. The Portuguese plan and workbook matched the hashes recorded above, the earlier committed session history remained an unchanged prefix, and the exact five-path scope matched the tracked/untracked state. git diff --check passed; the index was empty. main and develop remained at their recorded revisions. No application test rerun was needed for these documentation-only changes. Next stage these exact paths, verify the staged snapshot, commit once and push; the final outcomes remain pending here.
+
+Staged inspection at 2026-10-23T19:58:58+01:00: exactly the five approved paths were staged, staged contents matched the working files after normalizing checkout line endings, and no unrelated unstaged/untracked work was present. Default git diff --cached --check reported four trailing-whitespace lines in the newly tracked plan, lines 3-6. Each is exactly two spaces used for an intentional Markdown hard line break in the metadata block; the earlier unstaged Git check did not include this then-untracked file. Preserved the original Portuguese content and formatting. The inline plan whitespace check permits only zero or exactly two trailing spaces, and git -c core.whitespace=-blank-at-eol diff --cached --check passed. This override applies to that command only; no repository or user Git configuration was changed. Refreshed this record before the final staged check.

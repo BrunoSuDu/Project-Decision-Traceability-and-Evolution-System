@@ -1,0 +1,87 @@
+# Project Decision Traceability and Evolution System
+
+IACD 2026/2027 project: explain how project decisions evolve, with source evidence and human review.
+
+The planned PoC reads one small repository and branch, groups explicitly related changes, extracts zero or more decision candidates, and lets a reviewer edit, approve or reject them. Approved history supports cited single-question answers and a source-time timeline. A single worker periodically detects updates and tracks import/analysis tasks.
+
+## Current implementation
+
+The repository contains an initial Python Git-history extractor, a Dockerfile and seven acceptance checks. The extractor exports commit metadata, file changes, isolated diffs and added-then-deleted file observations. It does not identify project decisions or documented reasons.
+
+The Web/API, AI extraction, review interface, database, task worker, polling, timeline and chat are planned. The full application has not been deployed. See the dated [project state](docs/memory/PROJECT_STATE.md) and [open findings](docs/memory/OPEN_FINDINGS.md).
+
+Four pipeline files were imported selectively from the locally stored origin/bosscat commit [0ae36f7](https://github.com/BrunoSuDu/Project-Decision-Traceability-and-Evolution-System/commit/0ae36f7b4b6acffb064bb2ed67eae62f00a35a4b), with the requesting user's permission. The source branch was not merged. Its team ownership remains unconfirmed. Local adaptations fix Unicode file paths and describe file lifecycles without inferring decisions; see the [session record](docs/memory/sessions/2026-10-23-collaboration-setup.md).
+
+## Project navigation
+
+| Document | Purpose |
+| --- | --- |
+| [Shared AI instructions](AGENTS.md) | Scope, authorization, evidence and collaboration rules |
+| [Engineering package](docs/PL2_Engineering_Package_v2.1.xlsx) | Requirements, responsibilities, architecture register and selection criteria |
+| [Architecture](docs/architecture/ARCHITECTURE.md) | Context, Processing and Conceptual Deployment drafts |
+| [Proposed worker decision](docs/decisions/ADR-0001-web-worker-separation.md) | An attributed proposed explanation of the existing runtime plan |
+| [Decision template](docs/decisions/TEMPLATE.md) | Requirements, alternatives, rationale and verification |
+| [Memory rules](docs/MEMORY_RULES.md) | Session recording, provenance and handoff |
+| [Current state](docs/memory/PROJECT_STATE.md) | Dated implementation and Git observations |
+| [Open findings](docs/memory/OPEN_FINDINGS.md) | Gaps, limitations and next validation |
+| [Session template](docs/memory/sessions/TEMPLATE.md) | Concise records of authorized work |
+| [Acceptance plan](docs/validation/ACCEPTANCE.md) | Requirement-linked checks and observed results |
+| [Local operation](docs/runbooks/LOCAL_RUN.md) | Available extractor operation and future PoC runbook requirements |
+
+The existing engineering workbook remains unchanged. Its Architecture sheet still has pending drawing links; the Markdown views are drafts for review before updating that register.
+
+## Use the extractor
+
+Requires Python 3.8+ and Git on PATH; no third-party Python packages are required. The acceptance suite was checked with Python 3.10.11 and Git 2.47.1.windows.2.
+
+From the repository root, replace the example paths and branch with an existing local source repository, its chosen ref, and an output directory that already exists:
+
+~~~sh
+python -B pipeline/extract_commits.py /path/to/source-repository --branch main --output /path/to/results/commits.json
+~~~
+
+Keep output outside the source repository. The extractor does not clone or poll a repository. Its Git commands read history; the caller controls where the JSON is written. The full PoC's read-only source boundary still needs integration verification.
+
+The output contains repository path, selected ref, commit count, file lifecycles and commits. Each commit has its SHA, parents, author, source timestamp, message and file changes. Long diffs are explicitly truncated; selected lock/minified files retain status with diff_skipped. Binary content has no text diff.
+
+Merge commits are compared with their first parent. The file-lifecycle heuristic tracks paths in traversal order and does not follow all rename/branch relationships; it is an observation aid. File removal alone does not prove a reversed decision. Reasons require explicit source evidence.
+
+## Run the available checks
+
+~~~sh
+python -B -m unittest discover -s tests -v
+~~~
+
+The suite creates and removes isolated temporary Git repositories with synthetic commits; it does not commit to this project. It covers source metadata, modifications, rename paths, Unicode names, binary detection, skipped/truncated diffs, file lifecycles and CLI JSON export. Restricted environments may need permission to initialize those temporary repositories.
+
+The Dockerfile is available for later build validation. No Docker build, image publication or container execution has been verified in this setup. Full application startup instructions will follow implementation; use the [runbook](docs/runbooks/LOCAL_RUN.md) for current scope.
+
+## Working together
+
+main holds stable releases; develop is the integration branch. Use a task branch, then a PR into develop, another member's review and applicable checks. Release promotion to main is separate. Do not commit or push directly to main or develop.
+
+Use Conventional Commits such as docs(architecture): clarify source-time semantics or fix(import): preserve Unicode file paths. Reference actual issues/PRs where available. Issue/PR references are useful to the planned change-set grouping; commit type alone never establishes a decision.
+
+At the setup checkpoint develop exists only locally, with no upstream or publication. GitHub review rules, CI enforcement and deployment protections have not been configured or verified by these documents.
+
+## Working with AI
+
+Give the assistant a confirmed identifying name/username and the task scope. Read AGENTS.md, this README, current state and relevant evidence. Example:
+
+~~~text
+My identifying name/GitHub username is <identity>.
+Read AGENTS.md, README.md and the relevant project records.
+Task: <specific objective>.
+Allowed actions: <analysis, documentation, implementation or specific Git operations>.
+Preserve unrelated work and record meaningful findings within that scope.
+~~~
+
+These files provide shared context when contributors and their assistants read them. They do not automatically synchronize separate chats or AI providers. For read-only work, report findings in chat without writing memory.
+
+During authorized edits, keep a concise session record with decisions, changed paths, checks and remaining questions. Record known attribution and uncertainty. Full transcripts are optional; source exports must remain distinguishable from summaries.
+
+## Course evidence
+
+Maintain the chain from requirements and responsibilities through views, alternatives, criteria, implementation and validation. The final report should explain choices, failures, limitations and individual contributions using inspectable evidence. Current acceptance plans and diagrams do not establish a running system.
+
+The PoC remains one repository, one branch, one host, Web/API, one worker and an independent database. Multi-repository correlation, live discussion connectors and product selection beyond demonstrated needs remain outside the present scope.

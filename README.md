@@ -53,6 +53,14 @@ python -B pipeline/build_units.py /path/to/results/commits.json --repo-id <sourc
 
 Records follow B's proposed EvidenceInput/ChangeSetInput shapes (contract 0.1). Commits sharing an explicit PR/issue reference form one change set, and every other commit forms its own. Grouping strategies are pluggable, so a similarity-based strategy can be added later. A change set says only which commits belong together, not whether they contain a decision.
 
+Then propose decision candidates for each change set with a local model served by Ollama:
+
+~~~sh
+python -B pipeline/analyze_units.py /path/to/results/units.json --model qwen3.5:4b-q4_K_M --output /path/to/results/analyses.json
+~~~
+
+Analysis runs in small steps: per file, then per commit, then per change set. A documented reason must quote source text that appears verbatim in cited evidence; otherwise the unit fails, and failures are never reported as empty results. This has been tested only with scripted providers so far.
+
 Merge commits are compared with their first parent. The file-lifecycle heuristic tracks paths in traversal order and does not follow all rename/branch relationships; it is an observation aid. File removal alone does not prove a reversed decision. Reasons require explicit source evidence.
 
 ## Run the available checks

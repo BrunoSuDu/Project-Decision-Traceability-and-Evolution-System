@@ -1,5 +1,9 @@
 # Current project state
 
+## Checkpoint 2026-10-25T16:17:23+00:00 (member A, feat/a-evidence-analysis)
+
+Committed and pushed e475cb6 (the builder). Since then, uncommitted: `pipeline/analyze_units.py`, a pluggable LLM step (file -> commit -> group) with fake and Ollama providers, which emits B's AnalysisInput or an explicit failure; 34 checks passed, and no real Ollama call has been made. A's laptop has a GTX 1650 Max-Q with 4 GB, Docker GPU access works, and native Ollama 0.40.4 is running. See the [session](sessions/2026-10-25-a-llm-step.md) and A-OF-04 to A-OF-06.
+
 ## Checkpoint 2026-10-25T15:47:28+00:00 (member A, feat/a-evidence-analysis)
 
 Requester: BossCat9099, who says they are member A; the username is as they gave it. Added `pipeline/build_units.py`, which turns extractor output into B-shaped evidence and change-set records with pluggable grouping. The extractor now records its settings and head revision. 18 standard-library checks passed on Linux. Proposed demonstration source: `git-CI-tutorial-LAIA` main @ 0c2d008, which gives 15 single-commit change sets and 37 evidence records. The work is uncommitted, nothing is staged, and the base is 8e3a933. B's review-flow work exists only on origin/feat/b-review-flow (4d46893) and is not merged here. See the [session](sessions/2026-10-25-a-evidence-units.md) and A-OF-01 to A-OF-03. The earlier checkpoint below is kept as recorded.

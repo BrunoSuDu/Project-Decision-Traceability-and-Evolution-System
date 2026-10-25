@@ -51,3 +51,4 @@ Every item below is a proposal written as code, pending review by B/C:
 
 - A8: The requester reported that origin/feat/b-review-flow already uses OF-14 to OF-22. I renamed this session's findings OF-14/15/16 to A-OF-01/02/03 and updated the references in OPEN_FINDINGS and PROJECT_STATE. Nothing else was renumbered.
 - A9: The requester authorized the commit `feat(import): build evidence and change-set units for analysis` and a push to origin/feat/a-evidence-analysis. This does not cover a PR or a merge. The outcome is pending at this record and will be reported in chat, then backfilled at the next authorized write session.
+- A10 (backfill, recorded in session 2026-10-25-a-llm-step): the commit succeeded as e475cb69b39b27b0012a2d82283bbb061f4b47bf on top of 8e3a933. A non-forced push updated origin/feat/a-evidence-analysis from 8e3a933 to e475cb6, and the local and remote heads matched afterwards. No PR or merge.

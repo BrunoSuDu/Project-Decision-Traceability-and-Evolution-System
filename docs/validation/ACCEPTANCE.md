@@ -17,6 +17,10 @@ Environment: Linux 6.18.56, Python 3.14.8, Git 2.56.0. Revision: uncommitted wor
 Result: 18 passed: the original 7 extractor checks plus 11 builder checks. The builder checks cover reference parsing, explicit-reference grouping with a single-commit fallback, an inserted custom strategy, partition validation, binary/truncated/skipped availability, rename locators, deterministic identity and a CLI run. They also include an `input_digest` match against B's synthetic baseline vector.
 Limitation: shape conformance is checked by field sets and rules in the tests, not by B's pydantic models. This is partial AC-01/AC-02 component evidence, not a pass. See the [session](../memory/sessions/2026-10-25-a-evidence-units.md).
 
+### 2026-10-25: LLM analysis step with fake providers (member A, assistant-run)
+
+Same command and environment as above, uncommitted working tree on e475cb6. Result: 34 passed (16 new). The new checks cover a zero result, a documented reason quoting verbatim source text, an unknown reason for the add-then-delete binary case, an invented reason, unsupported quotes, broken or malformed output, citations outside the change set, no response or an empty response, provider errors, verification of quotes taken from diffs, a refused changed input, key stability, and the Ollama request shape through a fake transport. Limitation: no real model was called, so the semantic quality of the analysis is untested (AC-03 not run).
+
 ## Requirement-linked acceptance
 
 | ID | Requirement | Planned check and expected evidence | Current status |

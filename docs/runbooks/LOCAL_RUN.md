@@ -30,7 +30,7 @@ python -B pipeline/build_units.py /path/to/results/commits.json --repo-id <sourc
 
 Add `--github-repo owner/name` so that `owner/name#12` is treated as the same reference as `#12`. The builder reads only the export and writes one JSON file. On 2026-10-25 both commands were run against the demonstration repository `git-CI-tutorial-LAIA` (main, 0c2d008), with output written outside the project; see the [session](../memory/sessions/2026-10-25-a-evidence-units.md).
 
-The [Dockerfile](../../pipeline/Dockerfile) was imported for future packaging checks. No image was built, published or run here. Container execution must mount the source read-only and send output to a separate writable location. Do not claim the Docker path verified until it is checked.
+The [Dockerfile](../../pipeline/Dockerfile) now packages the whole Part A pipeline. It is built and run through [compose.analysis.yaml](../../compose.analysis.yaml), with the source mounted read-only and output written to a separate folder. See the [Part A Docker runbook](A_ANALYSIS_DOCKER.md) for commands and verification status.
 
 ## Full PoC runbook to complete
 

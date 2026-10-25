@@ -29,6 +29,7 @@ import os
 import re
 import socket
 import sys
+import time
 import urllib.error
 import urllib.request
 from datetime import datetime, timezone
@@ -426,21 +427,31 @@ def main():
     units_doc = json.loads(Path(args.units).read_text(encoding="utf-8"))
     provider = OllamaProvider(args.model, args.ollama_url, args.timeout, args.num_ctx, args.seed)
     selected = [u for u in units_doc["units"] if not args.unit or u["change_set"]["id"] in args.unit]
+    output = analyse_all(provider, units_doc, selected, Path(args.output))
+    return 1 if any(r["status"] == "failed" for r in output["results"]) else 0
+
+
+def analyse_all(provider, units_doc, selected, output_path):
+    """Analyse the selected units in order, rewriting output_path after each one."""
     output = {"format": "a-analysis-results", "format_version": "0.1", "repo_id": units_doc["repo_id"],
               "branch": units_doc["branch"], "head_revision": units_doc.get("head_revision"), "results": []}
     for number, unit in enumerate(selected, start=1):
+        started = time.monotonic()
         result = analyse_unit(provider, units_doc, unit)
+        # Run metadata for this tool; not part of the AnalysisInput record.
+        result["elapsed_seconds"] = round(time.monotonic() - started, 1)
         output["results"].append(result)
         # Rewrite after every unit so an interrupted run keeps finished work.
-        Path(args.output).write_text(json.dumps(output, indent=2, ensure_ascii=False), encoding="utf-8")
+        output_path.write_text(json.dumps(output, indent=2, ensure_ascii=False), encoding="utf-8")
         if result["status"] == "completed":
             outcome = f"{len(result['analysis']['candidates'])} candidate(s)"
         else:
             outcome = f"FAILED {result['error']['code']}: {result['error']['message']}"
-        print(f"[{number}/{len(selected)}] {unit['change_set']['id']}  {outcome}", flush=True)
+        print(f"[{number}/{len(selected)}] {unit['change_set']['id']}  {result['elapsed_seconds']:>6}s  {outcome}",
+              flush=True)
     failed = sum(r["status"] == "failed" for r in output["results"])
-    print(f"\n{len(selected) - failed} completed, {failed} failed -> {args.output}")
-    return 1 if failed else 0
+    print(f"\n{len(selected) - failed} completed, {failed} failed -> {output_path}")
+    return output
 
 
 if __name__ == "__main__":

@@ -73,6 +73,26 @@ The suite creates and removes isolated temporary Git repositories with synthetic
 
 The Dockerfile is available for later build validation. No Docker build, image publication or container execution has been verified in this setup. Full application startup instructions will follow implementation; use the [runbook](docs/runbooks/LOCAL_RUN.md) for current scope.
 
+## Run Part A in Docker
+
+`compose.analysis.yaml` runs the extract -> build -> analyse pipeline with Ollama in a container, using the `nvidia`, `amd` or `cpu` profile. Commands for PowerShell and bash, configuration and troubleshooting are in the [Part A Docker runbook](docs/runbooks/A_ANALYSIS_DOCKER.md). `scripts/analysis-up.sh` is a Linux/macOS shortcut that picks the profile automatically. A natively installed Ollama does not conflict on ports, but stop it while it has a model loaded (`ollama ps`), because it competes for GPU memory.
+
+### Hardware requirements
+
+Measured once, on 2026-10-25, on member A's laptop. These are observations from one machine, not guaranteed minimums.
+
+| Item | Measured value |
+| --- | --- |
+| Setup | `nvidia` profile, `ollama/ollama:0.40.3`, `qwen3.5:4b-q4_K_M`, `num_ctx` 8192, demonstration repository (15 commits, 15 change sets) |
+| Machine | GTX 1650 Max-Q (4096 MiB VRAM; Ollama reported 3.6 GiB usable), i7-1185G7, 15 GiB RAM, Arch Linux, driver 615.78.08 |
+| Peak GPU memory | 2869 MiB in use (61 MiB before the run) |
+| GPU/CPU split | The model did not fit on the GPU: `ollama ps` showed 65% GPU / 35% CPU throughout |
+| Peak RAM | Ollama container 4.0 GiB; analyzer container under 20 MiB; host used RAM rose from 8.5 to 10.4 GiB |
+| Time | 327 s in total: first change set 123 s (includes loading the model), the other 14 took 7-21 s each |
+| Disk | Ollama image 9.4 GB unpacked (3.8 GB download), model volume 3.3 GB, analyzer image 0.3 GB |
+
+The `amd` profile is provided but unverified. The `cpu` profile and Windows/macOS hosts have not been measured. Add a row when someone measures another setup.
+
 ## Working together
 
 main holds stable releases; develop is the integration branch. Use a task branch, then a PR into develop, another member's review and applicable checks. Release promotion to main is separate. Do not commit or push directly to main or develop.

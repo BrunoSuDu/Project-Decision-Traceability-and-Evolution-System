@@ -1,5 +1,9 @@
 # Current project state
 
+## Checkpoint 2026-10-25T17:20:50+00:00 (member A, feat/a-evidence-analysis)
+
+Committed and pushed f2af075 (the LLM step). Since then, uncommitted: the Part A Docker setup (`compose.analysis.yaml`, nvidia/amd/cpu profiles, `scripts/analysis-up.sh`, runbook). It has been verified on A's laptop: tests pass in Docker without a GPU, and one real nvidia run on the demo repository completed 15/15 units in 327 s. Analysis recall looks low (A-OF-07). See the [session](sessions/2026-10-25-a-docker.md).
+
 ## Checkpoint 2026-10-25T16:17:23+00:00 (member A, feat/a-evidence-analysis)
 
 Committed and pushed e475cb6 (the builder). Since then, uncommitted: `pipeline/analyze_units.py`, a pluggable LLM step (file -> commit -> group) with fake and Ollama providers, which emits B's AnalysisInput or an explicit failure; 34 checks passed, and no real Ollama call has been made. A's laptop has a GTX 1650 Max-Q with 4 GB, Docker GPU access works, and native Ollama 0.40.4 is running. See the [session](sessions/2026-10-25-a-llm-step.md) and A-OF-04 to A-OF-06.

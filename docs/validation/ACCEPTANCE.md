@@ -21,6 +21,10 @@ Limitation: shape conformance is checked by field sets and rules in the tests, n
 
 Same command and environment as above, uncommitted working tree on e475cb6. Result: 34 passed (16 new). The new checks cover a zero result, a documented reason quoting verbatim source text, an unknown reason for the add-then-delete binary case, an invented reason, unsupported quotes, broken or malformed output, citations outside the change set, no response or an empty response, provider errors, verification of quotes taken from diffs, a refused changed input, key stability, and the Ollama request shape through a fake transport. Limitation: no real model was called, so the semantic quality of the analysis is untested (AC-03 not run).
 
+### 2026-10-25: Part A in Docker (member A, assistant-run)
+
+Commands: `docker compose -f compose.analysis.yaml --profile test run --rm tests` -> 34 passed in python:3.12-slim with no GPU. Then `--profile nvidia up -d --wait ollama-nvidia`, `run --rm analyzer pull` and `run --rm analyzer run` on git-CI-tutorial-LAIA main @ 0c2d008 -> 15/15 change sets completed in 327 s, with the source unchanged afterwards. Environment: Arch Linux, Docker 29.9.0, Compose 5.6.0, ollama/ollama:0.40.3, qwen3.5:4b-q4_K_M, GTX 1650 Max-Q. Limitation: one run on one machine; cpu/amd profiles and Windows/macOS not run; analysis quality not evaluated (1 candidate from 15 units, see A-OF-07). See the [session](../memory/sessions/2026-10-25-a-docker.md).
+
 ## Requirement-linked acceptance
 
 | ID | Requirement | Planned check and expected evidence | Current status |

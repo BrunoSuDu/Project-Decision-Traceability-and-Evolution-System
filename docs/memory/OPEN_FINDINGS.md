@@ -16,10 +16,13 @@ Checkpoint: 2026-10-23, Europe/London. Owners are unassigned unless explicitly c
 | OF-10 | ADR-0001 rationale is a new proposal explaining an existing workbook structure | Proposed | Team decision with actual reviewer/date and alternatives; unassigned |
 | OF-11 | Text-document/discussion ingestion, grouping and provenance need implementation | Open; FR-01/FR-02/NFR-05 | Source IDs, exact revisions, explicit grouping and missing-source cases; unassigned |
 | OF-12 | Requester identity and wider team adoption were not explicitly confirmed in this chat | Unconfirmed | Confirm names/approvers when recording their contributions; unassigned |
+| A-OF-01 | Demonstration source proposed by member A (BossCat9099): `git-CI-tutorial-LAIA`, main, 15 commits, HEAD 0c2d008, kept locally and git-ignored. It has no explicit PR/issue references, so FR-02 grouping is shown on it only through the single-commit fallback | Proposed; supersedes the "not selected" part of OF-06 once B/C confirm | B/C confirmation; an explicit-reference case may need another source or fixtures |
+| A-OF-02 | A's builder output has not been validated with B's actual pydantic `AnalysisInput` models; `b-canonical-json-v1` is reimplemented by A and still provisional | Open | Validate when B's code reaches develop or in an authorized environment with pydantic; A/B/C key-vector decision |
+| A-OF-03 | A bare `#N` in prose is taken as an explicit reference (a false-positive risk); `owner/repo#N` matches `#N` only when `--github-repo` is supplied | Known limitation | Reviewer sees the captured references; revisit if the demonstration source uses issue references |
 | OF-13 | The detailed Portuguese work plan uses A/B/C placeholders; names, availability, dates, source selection and final contracts are not confirmed | Proposed allocation | Team to complete M0 in the [work plan](../planning/PLANO_TRABALHO_EQUIPA_PT.md) |
 
 ## Resolved in the setup
 
 - OF-R01: Git quoted Unicode paths instead of retaining the original file name. Reproduced by an acceptance test; fixed with NUL-delimited name/status output and parsing. All seven extractor checks passed afterward. See the [session](sessions/2026-10-23-collaboration-setup.md). This closure concerns the tested Unicode case, not all possible path encodings or operating systems.
 
-Append new findings and closure evidence as work proceeds. Retain old records through session/decision history rather than claiming planned remediation has occurred.
+Member-prefixed IDs (A-OF-nn) avoid clashes with findings numbered on other task branches (origin/feat/b-review-flow uses OF-14 to OF-22). Append new findings and closure evidence as work proceeds. Retain old records through session/decision history rather than claiming planned remediation has occurred.

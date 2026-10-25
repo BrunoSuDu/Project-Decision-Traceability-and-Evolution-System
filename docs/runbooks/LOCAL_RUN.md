@@ -10,7 +10,7 @@ Prerequisites: Python 3.8+ and Git on PATH. No extra Python package is needed. F
 python -B -m unittest discover -s tests -v
 ~~~
 
-The seven checks use disposable local repositories and fixture commits, with cleanup restricted to those temporary directories. They do not commit to the project. A restricted environment may require permission to create temporary .git metadata.
+The checks use disposable local repositories and fixture commits, with cleanup restricted to those temporary directories. They do not commit to the project. A restricted environment may require permission to create temporary .git metadata.
 
 For real input, use an existing local source repository and an existing output directory. Replace all example paths and the ref:
 
@@ -21,6 +21,14 @@ python -B pipeline/extract_commits.py /path/to/source-repository --branch main -
 This command writes a JSON result, so it is not a read-only task as a whole. Keep the output outside the analysed repository, preserve the source, and inspect the selected source/ref before running it. This example was not executed against a user's real repository during setup; CLI behavior was checked on synthetic fixtures.
 
 The tool reads commits reachable from the ref, compares each commit with its first parent (root with the empty tree), and records file metadata/diffs. Added/deleted paths are observations; documented reasons and decision extraction require later processing.
+
+Next, build evidence records and change sets from the export:
+
+~~~sh
+python -B pipeline/build_units.py /path/to/results/commits.json --repo-id <source-id> --output /path/to/results/units.json
+~~~
+
+Add `--github-repo owner/name` so that `owner/name#12` is treated as the same reference as `#12`. The builder reads only the export and writes one JSON file. On 2026-10-25 both commands were run against the demonstration repository `git-CI-tutorial-LAIA` (main, 0c2d008), with output written outside the project; see the [session](../memory/sessions/2026-10-25-a-evidence-units.md).
 
 The [Dockerfile](../../pipeline/Dockerfile) was imported for future packaging checks. No image was built, published or run here. Container execution must mount the source read-only and send output to a separate writable location. Do not claim the Docker path verified until it is checked.
 

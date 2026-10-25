@@ -1,5 +1,9 @@
 # Current project state
 
+## Checkpoint 2026-10-25T15:47:28+00:00 (member A, feat/a-evidence-analysis)
+
+Requester: BossCat9099, who says they are member A; the username is as they gave it. Added `pipeline/build_units.py`, which turns extractor output into B-shaped evidence and change-set records with pluggable grouping. The extractor now records its settings and head revision. 18 standard-library checks passed on Linux. Proposed demonstration source: `git-CI-tutorial-LAIA` main @ 0c2d008, which gives 15 single-commit change sets and 37 evidence records. The work is uncommitted, nothing is staged, and the base is 8e3a933. B's review-flow work exists only on origin/feat/b-review-flow (4d46893) and is not merged here. See the [session](sessions/2026-10-25-a-evidence-units.md) and A-OF-01 to A-OF-03. The earlier checkpoint below is kept as recorded.
+
 Recorded checkpoint: 2026-10-23T19:56:19+01:00, Europe/London, before the authorized work-plan commit and push.
 Requester identity: unconfirmed. The user now authorizes committing the pending work using Conventional Commits and pushing the task branch. This does not authorize PR creation or integration into develop/main.
 Evidence: the [session history](sessions/2026-10-23-collaboration-setup.md), local Git/files, the [engineering package](../PL2_Engineering_Package_v2.1.xlsx), and the previously verified [PR #1](https://github.com/BrunoSuDu/Project-Decision-Traceability-and-Evolution-System/pull/1).

@@ -10,12 +10,19 @@ Result: seven tests passed after fixing Unicode path parsing. See [tests](../../
 
 Coverage: root/later commit metadata and changes; rename paths; Unicode paths; binary detection; diff truncation and skip markers; file-lifecycle observations; CLI JSON export outside a disposable source repository. This is partial acquisition evidence, not a pass for FR-01 or the full read-only integration boundary.
 
+### 2026-10-25: evidence and change-set builder (member A, assistant-run)
+
+Command: python3 -B -X utf8 -m unittest discover -s tests -v.
+Environment: Linux 6.18.56, Python 3.14.8, Git 2.56.0. Revision: uncommitted working tree on feat/a-evidence-analysis based on 8e3a933.
+Result: 18 passed: the original 7 extractor checks plus 11 builder checks. The builder checks cover reference parsing, explicit-reference grouping with a single-commit fallback, an inserted custom strategy, partition validation, binary/truncated/skipped availability, rename locators, deterministic identity and a CLI run. They also include an `input_digest` match against B's synthetic baseline vector.
+Limitation: shape conformance is checked by field sets and rules in the tests, not by B's pydantic models. This is partial AC-01/AC-02 component evidence, not a pass. See the [session](../memory/sessions/2026-10-25-a-evidence-units.md).
+
 ## Requirement-linked acceptance
 
 | ID | Requirement | Planned check and expected evidence | Current status |
 | --- | --- | --- | --- |
 | AC-01 | FR-01 | Import commits/diffs, selected versioned documents and an optional supplied discussion export; retain content/revisions/URLs or IDs and report missing material | Partial helper coverage; full check not run |
-| AC-02 | FR-02 | Shared explicit PR/issue references form a change set; an unlinked commit forms its own; retain source membership without assuming one decision | Not run |
+| AC-02 | FR-02 | Shared explicit PR/issue references form a change set; an unlinked commit forms its own; retain source membership without assuming one decision | Component checks passed on synthetic fixtures (2026-10-25); demonstration repo has no explicit references; full check not run |
 | AC-03 | FR-03 | Formatting-only input yields zero candidates; documented reasons cite evidence; removing reason evidence yields Unknown | Not run |
 | AC-04 | FR-04 | Edit title/description/reason; approve one and reject another; only approved history appears in queries | Not run |
 | AC-05 | FR-05 | Inspect original evidence/proposal alongside later human edits, status and review time; human additions retain their origin | Not run |

@@ -6,7 +6,7 @@ The planned PoC reads one small repository and branch, groups explicitly related
 
 ## Current implementation
 
-The repository contains an initial Python Git-history extractor, a Dockerfile and seven acceptance checks. The extractor exports commit metadata, file changes, isolated diffs and added-then-deleted file observations. It does not identify project decisions or documented reasons.
+The repository contains an initial Python Git-history extractor, an evidence/change-set builder, a Dockerfile and standard-library acceptance checks. The extractor exports commit metadata, file changes, isolated diffs and added-then-deleted file observations. The builder turns these into evidence records and grouped change sets. Neither tool identifies project decisions or documented reasons.
 
 The Web/API, AI extraction, review interface, database, task worker, polling, timeline and chat are planned. The full application has not been deployed. See the dated [project state](docs/memory/PROJECT_STATE.md) and [open findings](docs/memory/OPEN_FINDINGS.md).
 
@@ -45,6 +45,14 @@ Keep output outside the source repository. The extractor does not clone or poll 
 
 The output contains repository path, selected ref, commit count, file lifecycles and commits. Each commit has its SHA, parents, author, source timestamp, message and file changes. Long diffs are explicitly truncated; selected lock/minified files retain status with diff_skipped. Binary content has no text diff.
 
+Then build evidence records and change sets from that export (no AI involved):
+
+~~~sh
+python -B pipeline/build_units.py /path/to/results/commits.json --repo-id <source-id> --output /path/to/results/units.json
+~~~
+
+Records follow B's proposed EvidenceInput/ChangeSetInput shapes (contract 0.1). Commits sharing an explicit PR/issue reference form one change set, and every other commit forms its own. Grouping strategies are pluggable, so a similarity-based strategy can be added later. A change set says only which commits belong together, not whether they contain a decision.
+
 Merge commits are compared with their first parent. The file-lifecycle heuristic tracks paths in traversal order and does not follow all rename/branch relationships; it is an observation aid. File removal alone does not prove a reversed decision. Reasons require explicit source evidence.
 
 ## Run the available checks
@@ -53,7 +61,7 @@ Merge commits are compared with their first parent. The file-lifecycle heuristic
 python -B -m unittest discover -s tests -v
 ~~~
 
-The suite creates and removes isolated temporary Git repositories with synthetic commits; it does not commit to this project. It covers source metadata, modifications, rename paths, Unicode names, binary detection, skipped/truncated diffs, file lifecycles and CLI JSON export. Restricted environments may need permission to initialize those temporary repositories.
+The suite creates and removes isolated temporary Git repositories with synthetic commits; it does not commit to this project. It covers reference parsing, change-set grouping and B-shape conformance, as well as source metadata, modifications, rename paths, Unicode names, binary detection, skipped/truncated diffs, file lifecycles and CLI JSON export. Restricted environments may need permission to initialize those temporary repositories.
 
 The Dockerfile is available for later build validation. No Docker build, image publication or container execution has been verified in this setup. Full application startup instructions will follow implementation; use the [runbook](docs/runbooks/LOCAL_RUN.md) for current scope.
 

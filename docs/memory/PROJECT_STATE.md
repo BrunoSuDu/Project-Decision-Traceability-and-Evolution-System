@@ -1,5 +1,9 @@
 # Current project state
 
+## Checkpoint 2026-10-25T20:36:48+00:00 (member A, feat/a-evidence-analysis)
+
+Committed and pushed 31a07a3 (the Docker setup). Since then, uncommitted: an empty ground-truth template for the demonstration repository and `pipeline/score_analysis.py`, which scores analyses.json against it (found, missed, wrong, duplicates, invented reasons); 43 checks passed. The real ground truth is still to be written by A. A-OF-09: single-commit grouping hides the #5/#6 reversal from the model. See the [session](sessions/2026-10-25-a-scoring.md).
+
 ## Checkpoint 2026-10-25T17:20:50+00:00 (member A, feat/a-evidence-analysis)
 
 Committed and pushed f2af075 (the LLM step). Since then, uncommitted: the Part A Docker setup (`compose.analysis.yaml`, nvidia/amd/cpu profiles, `scripts/analysis-up.sh`, runbook). It has been verified on A's laptop: tests pass in Docker without a GPU, and one real nvidia run on the demo repository completed 15/15 units in 327 s. Analysis recall looks low (A-OF-07). See the [session](sessions/2026-10-25-a-docker.md).

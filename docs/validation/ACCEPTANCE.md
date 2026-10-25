@@ -25,6 +25,10 @@ Same command and environment as above, uncommitted working tree on e475cb6. Resu
 
 Commands: `docker compose -f compose.analysis.yaml --profile test run --rm tests` -> 34 passed in python:3.12-slim with no GPU. Then `--profile nvidia up -d --wait ollama-nvidia`, `run --rm analyzer pull` and `run --rm analyzer run` on git-CI-tutorial-LAIA main @ 0c2d008 -> 15/15 change sets completed in 327 s, with the source unchanged afterwards. Environment: Arch Linux, Docker 29.9.0, Compose 5.6.0, ollama/ollama:0.40.3, qwen3.5:4b-q4_K_M, GTX 1650 Max-Q. Limitation: one run on one machine; cpu/amd profiles and Windows/macOS not run; analysis quality not evaluated (1 candidate from 15 units, see A-OF-07). See the [session](../memory/sessions/2026-10-25-a-docker.md).
 
+### 2026-10-25: ground-truth scorer (member A, assistant-run)
+
+Command: python3 -B -X utf8 -m unittest discover -s tests -v on the host (as above), working tree on 31a07a3. Result: 43 passed (9 new). They cover found/missed/wrong counts and ratios, a decision spread over two change sets (partial), duplicates, invented and missed reasons, failed units, ignored examples, refused ground truth and the CLI. Limitation: the scorer is an evaluation aid. There is no ground truth yet, so AC-03 has not been run. See the [session](../memory/sessions/2026-10-25-a-scoring.md).
+
 ## Requirement-linked acceptance
 
 | ID | Requirement | Planned check and expected evidence | Current status |

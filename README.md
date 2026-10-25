@@ -61,6 +61,14 @@ python -B pipeline/analyze_units.py /path/to/results/units.json --model qwen3.5:
 
 Analysis runs in small steps: per file, then per commit, then per change set. A documented reason must quote source text that appears verbatim in cited evidence; otherwise the unit fails, and failures are never reported as empty results. This has been tested only with scripted providers so far.
 
+To check a run against decisions a person listed by hand, fill in a ground-truth file such as the [demonstration template](docs/validation/ground_truth/git-CI-tutorial-LAIA.json) and score it:
+
+~~~sh
+python -B pipeline/score_analysis.py /path/to/results/analyses.json docs/validation/ground_truth/git-CI-tutorial-LAIA.json
+~~~
+
+The script reads `units.json` from the same folder (or `--units`). It reports decisions found (partial if only some of their commits were analysed together), missed, wrong candidates, duplicates, invented reasons and reasons missed. A candidate matches a decision when they share a commit, so read the listed pairs; the score is an evaluation aid, not evidence.
+
 Merge commits are compared with their first parent. The file-lifecycle heuristic tracks paths in traversal order and does not follow all rename/branch relationships; it is an observation aid. File removal alone does not prove a reversed decision. Reasons require explicit source evidence.
 
 ## Run the available checks

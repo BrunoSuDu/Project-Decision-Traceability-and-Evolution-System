@@ -45,3 +45,13 @@ Checkpoint: 2026-10-28, Europe/London, during local A/B merge reconciliation. B'
 - OF-R01: Git quoted Unicode paths instead of retaining the original file name. Reproduced by an acceptance test; fixed with NUL-delimited name/status output and parsing. All seven extractor checks passed afterward. See the [session](sessions/2026-10-23-collaboration-setup.md). This closure concerns the tested Unicode case, not all possible path encodings or operating systems.
 
 Member-prefixed IDs (A-OF-nn) coexist with OF-01 through OF-25. The nine B entries OF-14 through OF-22 were restored from develop at e761dbe after the A merge omitted them; earlier session histories are unchanged. Append later evidence and explicit closure outcomes rather than silently removing findings.
+
+## Member C entries, 2026-10-28
+
+| ID | Finding | Status | Next evidence / owner |
+| --- | --- | --- | --- |
+| C-OF-01 | `compose.poc.yaml` / `runtime.Dockerfile` parsed but images were not built: Docker Hub unreachable in the verification environment | Open | Member C builds and runs on a team machine, records `docker compose ps` and the walkthrough |
+| C-OF-02 | C runtime tables use their own `runtime_schema_version`; B's backup/restore does not include them | Proposed; extends OF-21 | B/C agree the combined migration and full-system backup |
+| C-OF-03 | B's Tasks panel shows "Synthetic test task; no real worker execution" for any synthetic task, although the C worker really executes (only the AI is scripted) | Open | B adjusts the wording for real-worker/synthetic-analysis tasks |
+| C-OF-04 | The frozen plan (A's units document) is stored as task JSON | Accepted for the small demo source | Revisit for large histories |
+| C-OF-05 | Worker uses ANALYZER_PROVIDER=ollama through A's OllamaProvider, but no real-model run through the worker has happened | Open | Run with an Ollama profile on the demonstration repository; members A/C |

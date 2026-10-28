@@ -150,3 +150,20 @@ Choose CI/deployment products only after evaluating the architecture-derived cri
 For each executed check record the AC ID, tester/assistant, recorded time, source and application revisions (or identified working-tree state), configuration, environment, input, command/procedure, expected/actual result, raw evidence location and limitation.
 
 Use Not run, Failed, Passed or Blocked with evidence. Record limited component coverage explicitly. Keep secrets and sensitive source content out of published evidence. Correct a result by appending a new observation, preserving the earlier failure and its fix.
+
+## Member C runtime checkpoint, 2026-10-28
+
+Environment: Linux, Python 3.13.18, SQLite and a disposable native PostgreSQL 16.15 cluster; scripted provider (no model); a synthetic 4-commit fixture source. See the [C session](../memory/sessions/2026-10-28-c-runtime.md) and [end-to-end evidence](evidence/2026-10-28-c-runtime-e2e.txt). Full suite on PostgreSQL: 95 run / 95 passed; on SQLite: 91 passed / 4 PostgreSQL-only skipped.
+
+| AC link | Observed C result | Remaining limit |
+| --- | --- | --- |
+| AC-08 | New commit detected by polling creates exactly one task; unchanged branch creates none; only the new unit is analysed | Synthetic fixture source, not the demonstration repository |
+| AC-09 | Web sync/retry drive the real task service; four states, attempts and errors visible in B's UI; idempotent request IDs | B's UI wording for synthetic tasks says "no real worker execution" |
+| AC-11 | Web and worker restarted; tasks, attempts and candidates still present in PostgreSQL | Docker volume persistence not run |
+| AC-12 | Repeat sync reuses all analysis keys (no AI call); approved edit survives a later import | Real model identity not exercised |
+| AC-13 | `kill -9` during a task -> next start marks it Failed (interrupted), stale attempt refused, retry completes the remaining unit without duplicates | Single worker only |
+| AC-16 | Same code with scripted/SQLite and ollama/PostgreSQL configurations from the environment; no secret in digests | Ollama path not executed |
+| AC-17 | Runbook and Compose file for Web + worker + PostgreSQL | Not yet reproduced by another member; images not built |
+| AC-19 | Source HEAD, status and object count unchanged after runs; worker mounts the source read-only | — |
+
+No full PoC requirement is promoted to Passed by this checkpoint.

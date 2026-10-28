@@ -72,7 +72,22 @@ On Windows and macOS, Docker Desktop maps file ownership for bind mounts, so `HO
 docker compose -f compose.analysis.yaml --profile test run --rm --build tests
 ~~~
 
-They run the extractor, builder and analysis checks with scripted providers. No Ollama container is started.
+The test service explicitly selects the extractor, builder, analysis and scorer modules
+(`tests.test_extract_commits`, `tests.test_build_units`, `tests.test_analyze_units` and
+`tests.test_score_analysis`). They use only the standard library and scripted providers;
+no Ollama container is started. Selecting these modules keeps A's image independent of
+the Web/database dependencies required by B's tests after the branches are combined.
+
+With Python and Git installed, run the same checks from the repository root without
+loading installed third-party packages:
+
+~~~sh
+python -S -B -X utf8 -m unittest -v tests.test_extract_commits tests.test_build_units tests.test_analyze_units tests.test_score_analysis
+~~~
+
+For the complete merged development suite, install the root development dependencies
+and follow the [local runbook](LOCAL_RUN.md). The A-only check does not validate B's
+application or the complete PoC.
 
 ## Output
 

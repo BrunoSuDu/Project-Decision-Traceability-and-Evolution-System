@@ -89,8 +89,11 @@ class AnalysisWithFakeProvider(unittest.TestCase):
         return analyzer.analyse_unit(provider, self.doc, self.unit[key], now=NOW), provider
 
     def candidate(self, key, reason, evidence_ids=None):
+        if evidence_ids is None:
+            evidence_ids = [i for i in self.ids(key, "diff") if self.evidence[i]["content"] is not None]
+            evidence_ids = evidence_ids or self.ids(key, "commit_message")
         return {"candidates": [{"title": "Cache the trained model", "description": "CI caches the model.",
-                                "evidence_ids": self.ids(key, "diff") if evidence_ids is None else evidence_ids,
+                                "evidence_ids": evidence_ids,
                                 "reason": reason}]}
 
     def assert_b_shape(self, analysis):
@@ -129,7 +132,7 @@ class AnalysisWithFakeProvider(unittest.TestCase):
 
     def test_corrected_mistake_with_unknown_reason_is_accepted(self):
         reason = {"status": "unknown", "text": None, "quote": None, "evidence_ids": []}
-        answer = self.candidate("3", reason, self.ids("3", "diff") + self.ids("3", "commit_message"))
+        answer = self.candidate("3", reason, self.ids("3", "commit_message"))
         result, provider = self.run_unit("3", scripted(answer))
         self.assertEqual(result["status"], "completed", result.get("error"))
         self.assertEqual(result["analysis"]["candidates"][0]["reason"],
@@ -137,6 +140,31 @@ class AnalysisWithFakeProvider(unittest.TestCase):
         # The binary model file was described by a fixed note, never sent to the model.
         self.assertNotIn("file", [s for s, _ in provider.calls])
         self.assertIn("app/data/model.pkl deleted (binary, no text)", provider.calls[0][1])
+        citable_section = provider.calls[-1][1].split("Evidence you may cite:\n", 1)[1].split(
+            "Unavailable files remain part of the change set", 1)[0]
+        self.assertNotIn(self.ids("3", "diff")[0], citable_section)
+        self.assertEqual(result["analysis"]["evidence"],
+                         [self.evidence[i] for i in self.unit["3"]["change_set"]["evidence_ids"]])
+
+    def test_unavailable_candidate_or_reason_citations_fail_without_discarding_raw_output(self):
+        unavailable_id = self.ids("3", "diff")[0]
+        for status in ("binary", "skipped", "missing"):
+            with self.subTest(availability=status):
+                self.evidence[unavailable_id]["availability"] = status
+                self.evidence[unavailable_id]["limitation"] = "Synthetic unavailable evidence."
+                selected = [self.evidence[i] for i in self.unit["3"]["change_set"]["evidence_ids"]]
+                self.unit["3"]["change_set"]["input_digest"] = units.input_digest(
+                    self.unit["3"]["change_set"], selected)
+                for candidate_refs, reason_refs in (([unavailable_id], []),
+                                                    (self.ids("3", "commit_message"), [unavailable_id])):
+                    reason = {"status": "unknown", "text": None, "quote": None,
+                              "evidence_ids": reason_refs}
+                    answer = self.candidate("3", reason, candidate_refs)
+                    result, _ = self.run_unit("3", scripted(answer))
+                    self.assertEqual(result["status"], "failed")
+                    self.assertEqual(result["error"]["code"], "unavailable_citation")
+                    self.assertNotIn("analysis", result)
+                    self.assertEqual(json.loads(result["steps"][-1]["raw"]), answer)
 
     def test_invented_reason_without_evidence_fails_the_unit(self):
         reason = {"status": "documented", "text": "The model file was too large for Git.",
@@ -148,16 +176,19 @@ class AnalysisWithFakeProvider(unittest.TestCase):
         self.assertIn("too large for Git", result["steps"][-1]["raw"])
 
     def test_documented_reason_needs_text_evidence_and_a_real_quote(self):
-        for reason in (
+        for reason, code in (
             # Quotes the message but cites only the binary diff, which has no text.
-            {"status": "documented", "text": "x", "quote": "corrected mistake", "evidence_ids": self.ids("3", "diff")},
+            ({"status": "documented", "text": "x", "quote": "corrected mistake", "evidence_ids": self.ids("3", "diff")},
+             "unavailable_citation"),
             # Cites the right evidence but gives no quote.
-            {"status": "documented", "text": "x", "quote": None, "evidence_ids": self.ids("3", "commit_message")},
+            ({"status": "documented", "text": "x", "quote": None, "evidence_ids": self.ids("3", "commit_message")},
+             "unsupported_reason"),
             # A quote too short to show anything.
-            {"status": "documented", "text": "x", "quote": "mistake", "evidence_ids": self.ids("3", "commit_message")},
+            ({"status": "documented", "text": "x", "quote": "mistake", "evidence_ids": self.ids("3", "commit_message")},
+             "unsupported_reason"),
         ):
             result, _ = self.run_unit("3", scripted(self.candidate("3", reason)))
-            self.assertEqual(result["error"]["code"], "unsupported_reason", reason)
+            self.assertEqual(result["error"]["code"], code, reason)
 
     def test_broken_or_malformed_output_fails_the_unit(self):
         unknown = {"status": "unknown", "text": None, "quote": None, "evidence_ids": []}

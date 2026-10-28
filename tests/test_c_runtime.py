@@ -1,0 +1,290 @@
+"""Member C: task lifecycle, worker, polling, recovery and Web composition.
+
+Uses a disposable Git fixture repository (fixture commits are not project commits) and
+the scripted provider, so everything stored is labelled synthetic. Runs on SQLite by
+default and on PostgreSQL when B's owned runner sets IACD_TEST_POSTGRES_URL.
+"""
+
+import json
+import shutil
+import subprocess
+import tempfile
+import unittest
+from dataclasses import replace
+from pathlib import Path
+
+from fastapi.testclient import TestClient
+from sqlalchemy import func, select
+
+from review_app.contracts import ReviewInput
+from review_app.database import AnalysisRun, Candidate, make_engine
+from review_app.integrations import RetryInput, SyncInput
+from review_app.storage import Store
+from task_runtime.__main__ import build_app
+from task_runtime.config import RuntimeConfig
+from task_runtime.pipeline_bridge import ScriptedDemoProvider
+from task_runtime.schema import SourceObservation, Task, TaskAttempt, TaskUnit, initialize_runtime
+from task_runtime.service import RuntimeTaskService
+from task_runtime.worker import INTERRUPTED, StaleAttempt, Worker
+from tests.db_support import database_url
+
+
+class CountingProvider(ScriptedDemoProvider):
+    """Scripted provider that counts group calls and can fail chosen commits."""
+
+    def __init__(self, fail_messages=(), empty_messages=()):
+        super().__init__()
+        self.groups, self.fail_messages, self.empty_messages = 0, set(fail_messages), set(empty_messages)
+
+    def generate(self, step, prompt, schema):
+        if step == "group":
+            self.groups += 1
+            if any(m in prompt for m in self.fail_messages):
+                return "not json", None
+            if any(m in prompt for m in self.empty_messages):
+                return json.dumps({"candidates": []}), None
+        return super().generate(step, prompt, schema)
+
+
+@unittest.skipUnless(shutil.which("git"), "git is required")
+class RuntimeTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="iacd-c-"))
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
+        self.repo = self.tmp / "source"
+        self.repo.mkdir()
+        self.git("init", "-b", "main")
+        self.commit("README.md", "# Fixture\n", "docs: start the fixture project")
+        self.commit("app.py", "print('hello')\n", "feat: add the app entry point")
+        self.commit("ci.yml", "steps: [test]\n", "ci: run tests so that regressions are caught")
+        self.url = database_url(self, self.tmp)
+        self.config = RuntimeConfig(database_url=self.url, config_reference="fixture-source",
+                                    repo_path=str(self.repo), repo_id="fixture", branch="main",
+                                    provider="scripted", idle_sleep=0)
+        self.engine = make_engine(self.url)
+        self.addCleanup(self.engine.dispose)
+        self.assertEqual(initialize_runtime(self.engine), "created")
+        self.service = RuntimeTaskService(self.engine, self.config)
+        self.provider = CountingProvider()
+        self.worker = Worker(self.engine, self.config, self.provider)
+
+    # ---- helpers -----------------------------------------------------------------------
+    def git(self, *args):
+        return subprocess.run(["git", "-C", str(self.repo), "-c", "user.name=IACD Test Fixture",
+                               "-c", "user.email=fixture@example.invalid", "-c", "commit.gpgsign=false", *args],
+                              check=True, capture_output=True, text=True).stdout.strip()
+
+    def commit(self, name, content, message):
+        (self.repo / name).write_text(content, encoding="utf-8")
+        self.git("add", "--all")
+        self.git("commit", "-m", message)
+        return self.git("rev-parse", "HEAD")
+
+    def sync(self, mutation="m-1"):
+        return self.service.sync(SyncInput(mutation_id=mutation, configuration_reference="fixture-source"))
+
+    def count(self, model, *where):
+        with self.service.sessions() as session:
+            return session.scalar(select(func.count()).select_from(model).where(*where))
+
+    def task(self, task_id):
+        return self.service.detail(task_id)
+
+    # ---- C-02: lifecycle ---------------------------------------------------------------
+    def test_manual_sync_runs_to_completed_and_stores_synthetic_candidates(self):
+        action = self.sync()
+        self.assertEqual(action["outcome"], "queued")
+        self.assertEqual(self.task(action["task_id"])["state"], "Queued")
+        self.assertEqual(self.worker.run_once(), "Completed")
+        detail = self.task(action["task_id"])
+        self.assertEqual(detail["state"], "Completed")
+        self.assertEqual((detail["completed_units"], detail["required_units"]), (3, 3))
+        self.assertEqual(detail["target_revision"], self.git("rev-parse", "HEAD"))
+        self.assertTrue(detail["manifest_id"].startswith("manifest-"))
+        self.assertEqual([a["state"] for a in detail["attempts"]["items"]], ["Completed"])
+        self.assertTrue(detail["synthetic"])
+        self.assertEqual(self.count(AnalysisRun), 3)
+        self.assertEqual(self.count(Candidate, Candidate.synthetic.is_(True)), 3)
+        self.assertIsNone(self.worker.run_once())  # nothing else queued
+
+    def test_sync_is_idempotent_and_single_active_task_is_enforced(self):
+        first = self.sync("m-1")
+        self.assertEqual(self.sync("m-1"), first)  # same request ID -> same receipt
+        second = self.sync("m-2")
+        self.assertEqual(second["outcome"], "already_active")
+        self.assertEqual(second["task_id"], first["task_id"])
+        with self.assertRaises(Exception) as caught:
+            self.service.retry(first["task_id"], RetryInput(mutation_id="m-1", expected_version=1))
+        self.assertEqual(caught.exception.status, 409)  # mutation ID reused for another action
+        self.assertEqual(self.count(Task), 1)
+
+    def test_zero_candidate_unit_is_still_a_success(self):
+        self.provider.empty_messages = {"docs: start the fixture project"}
+        action = self.sync()
+        self.assertEqual(self.worker.run_once(), "Completed")
+        self.assertEqual(self.count(AnalysisRun, AnalysisRun.candidate_count == 0), 1)
+        self.assertEqual(self.task(action["task_id"])["state"], "Completed")
+
+    # ---- C-03 / NFR-02: deduplication --------------------------------------------------
+    def test_unchanged_source_creates_no_work_and_repeat_reuses_results(self):
+        self.sync()
+        self.worker.run_once()
+        calls = self.provider.groups
+        self.assertEqual(self.worker.poll_once(), "unchanged")
+        self.assertEqual(self.count(Task), 1)
+        again = self.sync("m-2")
+        self.assertEqual(again["outcome"], "queued")
+        self.assertEqual(self.worker.run_once(), "Completed")
+        self.assertEqual(self.provider.groups, calls)  # no AI call for already analysed units
+        self.assertEqual(self.count(AnalysisRun), 3)
+        self.assertEqual(self.count(TaskUnit, TaskUnit.task_id == again["task_id"], TaskUnit.reused.is_(True)), 3)
+
+    def test_new_commit_is_detected_and_approved_edit_survives(self):
+        self.sync()
+        self.worker.run_once()
+        store = Store(self.engine)
+        candidate = store.list_candidates()["items"][0]
+        content = dict(store.candidate(candidate["id"])["current_content"])
+        content["reason"] = {k: v for k, v in content["reason"].items() if k != "status"}
+        content["title"] = "Reviewer title"
+        store.review(candidate["id"], ReviewInput(expected_version=1, mutation_id="r-1", action="approve",
+                                                  content=content), "fixture-reviewer", "Fixture reviewer")
+        calls = self.provider.groups
+        new_head = self.commit("NOTES.md", "notes\n", "docs: add notes")
+        self.assertEqual(self.worker.poll_once(), "queued")
+        self.assertEqual(self.worker.poll_once(), "already_active")
+        self.assertEqual(self.worker.run_once(), "Completed")
+        self.assertEqual(self.provider.groups, calls + 1)  # only the new unit was analysed
+        saved = store.candidate(candidate["id"])
+        self.assertEqual((saved["review_state"], saved["current_content"]["title"]), ("approved", "Reviewer title"))
+        self.assertEqual(self.count(AnalysisRun), 4)
+        with store.read_snapshot() as session:
+            coverage = self.service.coverage(session)
+        self.assertEqual(coverage["status"], "known")
+        self.assertEqual(coverage["detected_revision"], new_head)
+        self.assertEqual(coverage["analysis_coverage_revision"], new_head)
+        self.assertEqual(coverage["pending_analysis_count"], 0)
+
+    # ---- C-04 / NFR-03: failures, retry, interruption ----------------------------------
+    def test_failed_unit_waits_for_manual_retry_and_resumes_without_duplicates(self):
+        self.provider.fail_messages = {"feat: add the app entry point"}
+        action = self.sync()
+        self.assertEqual(self.worker.run_once(), "Failed")
+        failed = self.task(action["task_id"])
+        self.assertEqual(failed["state"], "Failed")
+        self.assertIn("invalid_output", failed["error"])
+        self.assertEqual(failed["completed_units"], 1)
+        self.assertEqual(self.sync("m-2")["outcome"], "retry_required")
+        self.assertEqual(self.worker.poll_once(), "retry_required")  # polling never recreates failed work
+        self.assertEqual(self.count(Task), 1)
+        with self.assertRaises(Exception) as caught:
+            self.service.retry(action["task_id"], RetryInput(mutation_id="r-x", expected_version=1))
+        self.assertEqual(caught.exception.status, 409)  # stale version
+        self.provider.fail_messages = set()
+        retried = self.service.retry(action["task_id"], RetryInput(mutation_id="r-1", expected_version=failed["version"]))
+        self.assertEqual(retried["outcome"], "queued")
+        self.assertEqual(self.service.retry(action["task_id"], RetryInput(mutation_id="r-1",
+                                            expected_version=failed["version"])), retried)
+        calls = self.provider.groups
+        self.assertEqual(self.worker.run_once(), "Completed")
+        self.assertEqual(self.provider.groups, calls + 2)  # only the two unfinished units
+        done = self.task(action["task_id"])
+        self.assertEqual([a["state"] for a in done["attempts"]["items"]], ["Completed", "Failed"])
+        self.assertIn("invalid_output", done["attempts"]["items"][1]["error"])  # old error kept
+        self.assertEqual(self.count(AnalysisRun), 3)
+
+    def test_interrupted_task_is_recovered_and_stale_attempt_cannot_write(self):
+        action = self.sync()
+        task_id, fence, number = self.worker.claim()
+        self.assertEqual(self.task(task_id)["state"], "Running")
+        # The worker "crashes" here. A new worker process starts:
+        restarted = Worker(self.engine, self.config, CountingProvider())
+        self.assertEqual(restarted.recover(), [task_id])
+        detail = self.task(task_id)
+        self.assertEqual((detail["state"], detail["error"]), ("Failed", INTERRUPTED))
+        self.assertEqual(detail["attempts"]["items"][0]["state"], "Failed")
+        with self.assertRaises(StaleAttempt):  # the old attempt's late write is refused by the fence
+            with self.worker.sessions.begin() as session:
+                self.worker._owned(session, task_id, fence)
+        self.assertEqual(self.worker.execute(task_id, fence, number), "Stale")
+        self.assertEqual(self.count(AnalysisRun), 0)
+        self.service.retry(task_id, RetryInput(mutation_id="r-1", expected_version=detail["version"]))
+        self.assertEqual(restarted.run_once(), "Completed")
+        self.assertEqual(self.task(action["task_id"])["attempts"]["items"][0]["number"], 2)
+
+    def test_missing_source_fails_with_a_safe_message(self):
+        broken = replace(self.config, repo_path=str(self.tmp / "missing"))
+        worker = Worker(self.engine, broken, CountingProvider())
+        self.assertEqual(worker.poll_once(), "source_unavailable")
+        self.assertEqual(self.count(SourceObservation, SourceObservation.error.is_not(None)), 1)
+        self.sync()
+        self.assertEqual(worker.run_once(), "Failed")
+        error = self.service.list(5, None)["items"][0]["error"]
+        self.assertIn("does not exist", error)
+        self.assertNotIn(str(self.tmp), error)  # no host path leaked
+
+    # ---- C-02 boundary: sources are read-only ------------------------------------------
+    def test_source_repository_is_unchanged_by_a_run(self):
+        before = (self.git("rev-parse", "HEAD"), self.git("status", "--porcelain"), self.git("count-objects", "-v"))
+        self.sync()
+        self.worker.run_once()
+        self.worker.poll_once()
+        after = (self.git("rev-parse", "HEAD"), self.git("status", "--porcelain"), self.git("count-objects", "-v"))
+        self.assertEqual(before, after)
+
+    # ---- R-09 composition: B's Web/API with C's real task service ---------------------
+    def test_web_api_uses_the_real_task_service(self):
+        with TestClient(build_app(self.config)) as client:
+            workspace = client.get("/api/v1/workspace").json()["data"]["services"]
+            self.assertTrue(workspace["tasks_connected"])
+            self.assertEqual(workspace["configuration_reference"], "fixture-source")
+            bad = client.post("/api/v1/tasks/sync", json={"mutation_id": "w-0", "configuration_reference": "other"})
+            self.assertEqual(bad.status_code, 400)
+            queued = client.post("/api/v1/tasks/sync", json={"mutation_id": "w-1",
+                                                              "configuration_reference": "fixture-source"})
+            self.assertEqual(queued.status_code, 202)
+            task_id = queued.json()["data"]["task_id"]
+            self.assertEqual(client.get("/api/v1/tasks").json()["data"][0]["state"], "Queued")
+            self.assertEqual(self.worker.run_once(), "Completed")
+            detail = client.get(f"/api/v1/tasks/{task_id}").json()["data"]
+            self.assertEqual(detail["state"], "Completed")
+            self.assertEqual(client.get(f"/api/v1/tasks/{task_id}/attempts").json()["data"]["items"][0]["number"], 1)
+            self.assertEqual(client.get("/api/v1/tasks/task-unknown").status_code, 404)
+            retry = client.post(f"/api/v1/tasks/{task_id}/retry", json={"mutation_id": "w-2", "expected_version": 1})
+            self.assertEqual(retry.status_code, 409)
+            self.worker.poll_once()
+            coverage = client.get("/api/v1/coverage").json()["data"]
+            self.assertEqual(coverage["status"], "known")
+            self.assertEqual(coverage["pending_review_count"], 3)
+            self.assertEqual(len(client.get("/api/v1/candidates").json()["data"]), 3)
+
+    def test_runtime_schema_is_additive_and_reinitializes(self):
+        self.assertEqual(initialize_runtime(self.engine), "verified")
+
+
+class ConfigurationTests(unittest.TestCase):
+    """NFR-06: the same code runs with two supported configurations, set outside the code."""
+
+    def test_two_configurations_from_environment(self):
+        import os
+        from unittest import mock
+        local = {"DATABASE_URL": "sqlite:///local.sqlite3", "SOURCE_REPO_PATH": "./demo", "ANALYZER_PROVIDER": "scripted"}
+        docker = {"DATABASE_URL": "postgresql+psycopg://u:secret-password@db:5432/x", "SOURCE_REPO_PATH": "/repo",
+                  "SOURCE_REPO_ID": "git-CI-tutorial-LAIA", "ANALYZER_PROVIDER": "ollama",
+                  "POLL_INTERVAL_SECONDS": "60", "SOURCE_CONFIG_ID": "laia-main"}
+        with mock.patch.dict(os.environ, local, clear=True):
+            a = RuntimeConfig.from_env()
+        with mock.patch.dict(os.environ, docker, clear=True):
+            b = RuntimeConfig.from_env()
+        self.assertTrue(a.synthetic)
+        self.assertFalse(b.synthetic)
+        self.assertEqual((b.poll_interval, b.config_reference, b.model), (60, "laia-main", "qwen3.5:4b-q4_K_M"))
+        self.assertNotEqual(a.config_digest, b.config_digest)
+        self.assertNotIn("secret-password", json.dumps(b.describe()) + json.dumps(b.requested()))
+        with mock.patch.dict(os.environ, {**docker, "ANALYZER_PROVIDER": "gpt"}, clear=True):
+            with self.assertRaises(RuntimeError):
+                RuntimeConfig.from_env()
+
+
+if __name__ == "__main__":
+    unittest.main()

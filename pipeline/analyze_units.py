@@ -9,7 +9,7 @@ Works in small steps so that a small local model (about 4 GB VRAM) can cope:
   3. group step:  zero or more decision candidates for the whole change set
 
 Summaries are generated working material, never evidence. Candidates may cite only
-the change set's own evidence IDs, and a "documented" reason must quote text that
+the change set's captured text evidence, and a "documented" reason must quote text that
 appears verbatim in a cited text evidence record. Anything else fails the unit.
 
 Successful units become AnalysisInput records (B's proposed contract 0.1). Failed
@@ -38,8 +38,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from build_units import KEY_ALGORITHM, canonical_digest, input_digest  # noqa: E402
 
-PROMPT_VERSION = "a-prompts-v1"
-ANALYSER_VERSION = "a-analyser-0.1"
+PROMPT_VERSION = "a-prompts-v1.1"
+ANALYSER_VERSION = "a-analyser-0.2"
 DEFAULT_MODEL = "qwen3.5:4b-q4_K_M"
 MIN_QUOTE_CHARS = 12
 TEXT_AVAILABILITY = {"available", "truncated"}
@@ -198,12 +198,16 @@ def group_prompt(evidence, messages, commit_summaries, quotes):
         "Evidence you may cite:",
     ]
     for record in evidence:
+        if not citable_text(record):
+            continue
         if record["kind"] == "commit_message":
             lines.append(f"- {record['id']}: commit message of {record['revision'][:7]}")
         else:
-            state = "" if record["availability"] in TEXT_AVAILABILITY else f", {record['availability']}: no text"
             lines.append(f"- {record['id']}: diff of {record['locator']['path']} "
-                         f"({record['locator']['status']}{state})")
+                         f"({record['locator']['status']}, {record['availability']})")
+    lines += ["Unavailable files remain part of the change set, but their evidence IDs "
+              "cannot be cited. For a binary, skipped or missing file, cite an original "
+              "commit message that supports the candidate, or return no candidate."]
     lines += ["", "Source text of the commit messages:"]
     for record in messages:
         lines += [f"[{record['id']}]", record["content"] or "(empty)"]
@@ -216,6 +220,11 @@ def group_prompt(evidence, messages, commit_summaries, quotes):
 
 
 # --- Validation ------------------------------------------------------------------------------
+
+def citable_text(record):
+    """Only captured text can support a citation accepted by B's storage service."""
+    return record["availability"] in TEXT_AVAILABILITY and isinstance(record["content"], str)
+
 
 def _normalise(text):
     return " ".join(text.split()).casefold()
@@ -278,6 +287,10 @@ def validate_candidates(data, evidence_by_id):
             raise AnalysisFailure("invalid_citation", f"Candidate {number} cites no evidence")
         reason_ids = _ids(reason.get("evidence_ids", []), f"Candidate {number} reason evidence_ids",
                           evidence_by_id)
+        unavailable = [i for i in evidence_ids + reason_ids if not citable_text(evidence_by_id[i])]
+        if unavailable:
+            raise AnalysisFailure("unavailable_citation", f"Candidate {number} cites evidence without "
+                                  f"captured available text: {sorted(set(unavailable))}")
         text = reason.get("text")
         text = text.strip() or None if isinstance(text, str) else text
         status = reason.get("status")

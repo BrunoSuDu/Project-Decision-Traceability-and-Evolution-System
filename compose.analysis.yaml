@@ -79,11 +79,21 @@ services:
       ollama-amd: {condition: service_healthy, required: false}
       ollama-cpu: {condition: service_healthy, required: false}
 
-  # Standard-library tests with scripted providers: no GPU, no Ollama.
+  # Explicit A/extractor suite: B's tests need the full development dependencies.
+  # These tests use only the standard library and scripted providers: no GPU or Ollama.
   tests:
     <<: *analyzer
     profiles: [test]
-    entrypoint: ["python", "-B", "-m", "unittest", "discover", "-s", "/app/tests", "-v"]
+    entrypoint:
+      - python
+      - -B
+      - -m
+      - unittest
+      - -v
+      - tests.test_extract_commits
+      - tests.test_build_units
+      - tests.test_analyze_units
+      - tests.test_score_analysis
     command: []
     volumes:
       - type: bind

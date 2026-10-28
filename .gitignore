@@ -3,3 +3,9 @@ data/
 __pycache__/
 *.pyc
 .local/
+.venv/
+.local/
+.env
+.env.*
+!.env.example
+node_modules/

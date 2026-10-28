@@ -1,6 +1,6 @@
 # Acceptance plan and evidence
 
-Source: Requirements and Tech Selection sheets of the [engineering package](../PL2_Engineering_Package_v2.1.xlsx). Recorded 2026-10-23. This matrix is a plan, with limited component evidence noted separately. No full PoC requirement is marked passed by this setup.
+Source: Requirements and Tech Selection sheets of the [engineering package](../PL2_Engineering_Package_v2.1.xlsx). Recorded 2026-10-23. This matrix includes limited extractor and B review component evidence. No full integrated PoC requirement is marked passed.
 
 ## Available component evidence
 
@@ -31,23 +31,82 @@ Command: python3 -B -X utf8 -m unittest discover -s tests -v on the host (as abo
 
 ## Requirement-linked acceptance
 
+### Initial B review component checkpoint (historical)
+
+Source: local `feat/b-review-flow` working tree based on 8e3a933; see the [implementation session](../memory/sessions/2026-10-23-b-review-implementation.md) and [runbook](../runbooks/LOCAL_RUN.md). Requester role B confirmed; tests and code authored/executed by the assistant.
+
+Environment: Windows, Python 3.10.11, pinned FastAPI/SQLAlchemy stack, SQLite temporary databases; headless installed Chromium browser. Commands: `.venv/Scripts/python.exe -B -X utf8 -m unittest discover -s tests -v` (21 passed: seven extractor, 14 review checks), and `.venv/Scripts/python.exe -B -X utf8 scripts/verify_review_browser.py` (ten scenario groups passed, no JavaScript page errors, owned server/browser cleaned up).
+
+| AC link | Observed B component result | Remaining limit |
+| --- | --- | --- |
+| AC-04/AC-05 | Save stays pending; approve/reject work; approved-only history, original/AI/human provenance and actor/time preserved | Synthetic inputs, declared demo identity; real A/C integration pending |
+| AC-11 | A new application instance retains saved content/reviews in the same database; browser reload retains approval | Full Web/worker/PostgreSQL restart not run |
+| AC-12 | Completed zero/normal analyses reuse results; approved edits and unique counts remain | C's production key vectors/polling/manifest integration pending |
+| AC-13 | Invalid later candidate rolls back the whole new run; stale writes conflict; lost-response retry adds exactly one event | Worker interruption/startup fencing and PostgreSQL concurrency not run |
+| AC-14 | Saved browsing and review operate with no AI client/credentials | Future AI-dependent actions and their unavailable behavior not implemented |
+| AC-15 | Candidate detail exposes exact synthetic source/run/configuration metadata and original output | Real model/provider/provenance integration pending |
+| AC-19 | Synthetic seed/review do not read or modify a real source repository | Full real-source before/after integration check not run |
+
+At this initial checkpoint, the PostgreSQL adapter/Compose harness existed but Docker Desktop startup failed. No further Docker start or repair was attempted after the user reported the dialog. The later independent checkpoint below adds PostgreSQL and B workspace-interface evidence; neither establishes full PoC acceptance.
+
+### Independent B completion checkpoint
+
+Working tree: `feat/b-review-flow` at base `8e3a933`, 2026-10-23, Europe/London. Environment: Windows/Python 3.10.11, constrained dependencies, actual PostgreSQL 17.10 through a hidden disposable native cluster, SQLite and installed headless Chrome. Assistant authored/executed the checks. Inputs/adapters remain explicitly synthetic. Commands and preservation/failure evidence are in the [session](../memory/sessions/2026-10-23-b-independent-completion.md).
+
+| Command / check | Observed result |
+| --- | --- |
+| `python -B -X utf8 -m unittest discover -s tests -v` | 43 discovered: 39 passed, four PostgreSQL-specific checks skipped |
+| `python -B -X utf8 scripts/verify_postgres.py` | All 43 passed on PostgreSQL 17.10; cluster stopped and disposable data removed |
+| `python -B -X utf8 scripts/verify_review_browser.py` | Ten review scenario groups passed, zero JavaScript page errors |
+| `python -B -X utf8 scripts/verify_workspace_browser.py` | Ten workspace scenario groups passed, zero JavaScript page errors |
+| `node --check` on both JS files; `pip check`; constrained install dry run | Passed; no broken installed requirements |
+
+| AC / supporting checks | Verified component result | Integration limit |
+| --- | --- | --- |
+| AC-04/05/11/12/13/15 | Original review suite now also runs on PostgreSQL; concurrent edits yield one winner; concurrent same-key analysis produces one reusable result | Actual C completion/receipt/fencing and runtime restart remain pending |
+| AC-06/14 | B questions use approved versions/sources, preserve human provenance, bypass AI for empty history, reject wrong references/malformed output, expose outage, report context change | Synthetic answer adapter; no real AI semantic-quality evidence |
+| AC-07 | Approved timeline sorts known source times before undated entries, separates review time, paginates and opens source detail | Real acquisition/grouping and later import walkthrough pending |
+| AC-09 | B lists four states/progress/errors/attempts, invokes configured sync and expected-version retry, confirms lost response with same request ID | Synthetic task adapter; real task storage/worker not present |
+| AC-11/13 supporting recovery | v1 -> v2 preserves approved history/receipts; backup restores originals/reviews/zero runs across PostgreSQL and SQLite; corrupt/nonempty targets fail atomically | Present B schema only, not C task data or complete operational recovery |
+| AC-06 consistency | PostgreSQL approved records and supplied-Session coverage retain one snapshot during a concurrent approval; transaction released before adapter call | C must implement coverage using that Session; actual source observations unknown |
+| NFR-02 supporting contract | Canonical key vectors/typed payloads generated and checked against code; changed source/configuration changes identity | A/C algorithm adoption and real pipeline identity remain pending |
+
+Screenshots under ignored `.local/` were visually inspected for desktop timeline/questions and mobile tasks; browser assertions also check mobile overflow and unconnected A/C states. All owned QA servers/browsers stop. Docker was not launched. Starlette's test-client deprecation warning remains; pinned tests pass. No FR/NFR full-system requirement is promoted to Passed by this checkpoint.
+
+### Actual B Docker checkpoint
+
+After the user manually started Desktop, `scripts/verify_review_docker.py` built the existing Dockerfile and ran the actual base `compose.review.yaml` with a unique disposable project/volume and a random loopback Web port. Final run: 2026-10-23T22:27:45Z–22:28:22Z, Desktop 4.35.1/Engine 27.3.1, Compose 2.29.7, Linux Python 3.12.15 and PostgreSQL 17.11. All nine scenario groups passed and all owned containers/network/test volume were removed. The manually started Desktop remained running. No real source ingestion, AI or C worker was involved.
+
+| AC link | Actual result |
+| --- | --- |
+| Packaging/supporting NFR-07 | Existing project image builds with constrained Linux dependencies; independent PostgreSQL and Web start healthy; empty database is not silently seeded |
+| AC-04/05/12/13 | Save remains pending, exact mutation retry is idempotent, stale review conflicts, approval/rejection and original/human provenance survive |
+| AC-07 | Approved history/timeline, separate source/review time and undated-last behavior work over container PostgreSQL |
+| AC-14 | Actual missing A/C services are explicitly unavailable; unknown coverage remains null |
+| AC-04/07 UI | Headless Chrome loads container-served history/timeline and responsive mobile layout with zero JavaScript page errors |
+| AC-11/13 supporting recovery | Container CLI backup restores exact evidence/review content into a new database; deleting/recreating containers while retaining the named volume preserves approvals; repeated seeding creates no duplicates |
+
+Evidence: ignored `.local/iacd-b-verify-55e2ee369987/summary.json`, individual build/startup/API-support/backup/recreation/cleanup logs and desktop/mobile screenshots. A prior run under `.local/iacd-b-verify-62de4790ad83/` also passed. The final helper additionally keeps resolved credentials solely in memory and records a sanitized configuration check. See the [session](../memory/sessions/2026-10-23-b-docker-verification.md). Existing 43-test/native database and browser checkpoints remain separate observations; they were not counted as rerun inside this image. Full A/C integration, worker recovery, real-source read-only behavior and another member's reproduction remain pending.
+
+### Full PoC matrix
+
 | ID | Requirement | Planned check and expected evidence | Current status |
 | --- | --- | --- | --- |
 | AC-01 | FR-01 | Import commits/diffs, selected versioned documents and an optional supplied discussion export; retain content/revisions/URLs or IDs and report missing material | Partial helper coverage; full check not run |
 | AC-02 | FR-02 | Shared explicit PR/issue references form a change set; an unlinked commit forms its own; retain source membership without assuming one decision | Component checks passed on synthetic fixtures (2026-10-25); demonstration repo has no explicit references; full check not run |
 | AC-03 | FR-03 | Formatting-only input yields zero candidates; documented reasons cite evidence; removing reason evidence yields Unknown | Not run |
-| AC-04 | FR-04 | Edit title/description/reason; approve one and reject another; only approved history appears in queries | Not run |
-| AC-05 | FR-05 | Inspect original evidence/proposal alongside later human edits, status and review time; human additions retain their origin | Not run |
-| AC-06 | FR-06 | Ask one question; cite exact approved record/source revisions and coverage; flag newer detected/imported work awaiting analysis/review | Not run |
-| AC-07 | FR-07 | Sort approved records by earliest linked commit time, display review time separately, open evidence, and preserve records on later import | Not run |
+| AC-04 | FR-04 | Edit title/description/reason; approve one and reject another; only approved history appears in queries | B synthetic component passed; integrated check not run |
+| AC-05 | FR-05 | Inspect original evidence/proposal alongside later human edits, status and review time; human additions retain their origin | B synthetic component passed; integrated check not run |
+| AC-06 | FR-06 | Ask one question; cite exact approved record/source revisions and coverage; flag newer detected/imported work awaiting analysis/review | B interface/snapshot checks passed; real A/C check not run |
+| AC-07 | FR-07 | Sort approved records by earliest linked commit time, display review time separately, open evidence, and preserve records on later import | B synthetic timeline passed; real import integration not run |
 | AC-08 | FR-08 | New branch changes queue once without manual sync; unchanged source queues nothing; completed zero-candidate results remain valid | Not run |
-| AC-09 | FR-09 | Trigger sync, observe Queued/Running/Completed/Failed, inspect an error and retry a failed task | Not run |
+| AC-09 | FR-09 | Trigger sync, observe Queued/Running/Completed/Failed, inspect an error and retry a failed task | B synthetic service/UI passed; actual C worker not run |
 | AC-10 | FR-10 | Multi-repository correlation | Not Now; excluded from PoC |
-| AC-11 | NFR-01 | Restart application and worker; evidence, decisions, review data and task records retain content and status | Not run |
-| AC-12 | NFR-02 | Repeat unchanged source/configuration; reuse completed analysis and retain unique counts and approved edits | Not run |
-| AC-13 | NFR-03 | Simulate failure and worker interruption; startup marks leftover Running tasks Failed with an interruption error; manual retry creates no duplicate decisions | Not run |
-| AC-14 | NFR-04 | Disable AI; browsing/review of stored material works; AI-dependent actions expose service unavailability | Not run |
-| AC-15 | NFR-05 | Trace a candidate to repository, branch, analysed revision, analysis time and model/prompt configuration version | Not run |
+| AC-11 | NFR-01 | Restart application and worker; evidence, decisions, review data and task records retain content and status | B app-instance and Docker container-recreation persistence/recovery passed; worker/task runtime restart not run |
+| AC-12 | NFR-02 | Repeat unchanged source/configuration; reuse completed analysis and retain unique counts and approved edits | B local unit reuse passed; task integration not run |
+| AC-13 | NFR-03 | Simulate failure and worker interruption; startup marks leftover Running tasks Failed with an interruption error; manual retry creates no duplicate decisions | B rollback/review-retry passed; worker recovery not run |
+| AC-14 | NFR-04 | Disable AI; browsing/review of stored material works; AI-dependent actions expose service unavailability | B browsing/review and unconnected/failing-answer service checks passed; real provider integration pending |
+| AC-15 | NFR-05 | Trace a candidate to repository, branch, analysed revision, analysis time and model/prompt configuration version | B synthetic metadata traced; real analysis not run |
 | AC-16 | NFR-06 | Run the same package under two supported configurations without source edits | Not run |
 | AC-17 | NFR-07 | Another member starts Web/API, one worker and database, then demonstrates import, review, timeline, chat and update detection | Not run |
 | AC-18 | C-01 | Record the selected small repository/branch and snapshot; import available branch history without adding arbitrary-scale/range requirements | Not run |

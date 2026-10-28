@@ -1,0 +1,1243 @@
+{
+  "$defs": {
+    "APIError": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "title": "Code",
+          "type": "string"
+        },
+        "message": {
+          "title": "Message",
+          "type": "string"
+        },
+        "details": {
+          "additionalProperties": true,
+          "title": "Details",
+          "type": "object"
+        },
+        "correlation_id": {
+          "title": "Correlation Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "message",
+        "details",
+        "correlation_id"
+      ],
+      "title": "APIError",
+      "type": "object"
+    },
+    "AnalysisInput": {
+      "additionalProperties": false,
+      "properties": {
+        "contract_version": {
+          "const": "0.1",
+          "default": "0.1",
+          "title": "Contract Version",
+          "type": "string"
+        },
+        "id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:-]+$",
+          "title": "Id",
+          "type": "string"
+        },
+        "analysis_key": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Analysis Key",
+          "type": "string"
+        },
+        "key_algorithm": {
+          "title": "Key Algorithm",
+          "type": "string"
+        },
+        "config_digest": {
+          "title": "Config Digest",
+          "type": "string"
+        },
+        "analysed_revision": {
+          "title": "Analysed Revision",
+          "type": "string"
+        },
+        "analysed_at": {
+          "title": "Analysed At",
+          "type": "string"
+        },
+        "analysis_config": {
+          "additionalProperties": true,
+          "title": "Analysis Config",
+          "type": "object"
+        },
+        "change_set": {
+          "$ref": "#/$defs/ChangeSetInput"
+        },
+        "evidence": {
+          "items": {
+            "$ref": "#/$defs/EvidenceInput"
+          },
+          "title": "Evidence",
+          "type": "array"
+        },
+        "candidates": {
+          "items": {
+            "$ref": "#/$defs/Proposal"
+          },
+          "title": "Candidates",
+          "type": "array"
+        },
+        "original_ai_output": {
+          "title": "Original Ai Output",
+          "type": "string"
+        },
+        "synthetic": {
+          "title": "Synthetic",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "analysis_key",
+        "key_algorithm",
+        "config_digest",
+        "analysed_revision",
+        "analysed_at",
+        "analysis_config",
+        "change_set",
+        "evidence",
+        "candidates",
+        "original_ai_output",
+        "synthetic"
+      ],
+      "title": "AnalysisInput",
+      "type": "object"
+    },
+    "AnswerCitation": {
+      "additionalProperties": false,
+      "properties": {
+        "candidate_id": {
+          "title": "Candidate Id",
+          "type": "string"
+        },
+        "candidate_version": {
+          "minimum": 1,
+          "title": "Candidate Version",
+          "type": "integer"
+        },
+        "review_id": {
+          "title": "Review Id",
+          "type": "string"
+        },
+        "evidence_id": {
+          "title": "Evidence Id",
+          "type": "string"
+        },
+        "revision": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Revision"
+        },
+        "content_digest": {
+          "title": "Content Digest",
+          "type": "string"
+        }
+      },
+      "required": [
+        "candidate_id",
+        "candidate_version",
+        "review_id",
+        "evidence_id",
+        "revision",
+        "content_digest"
+      ],
+      "title": "AnswerCitation",
+      "type": "object"
+    },
+    "AnswerClaim": {
+      "additionalProperties": false,
+      "properties": {
+        "text": {
+          "maxLength": 12000,
+          "minLength": 1,
+          "title": "Text",
+          "type": "string"
+        },
+        "citations": {
+          "items": {
+            "$ref": "#/$defs/AnswerCitation"
+          },
+          "maxItems": 100,
+          "minItems": 1,
+          "title": "Citations",
+          "type": "array"
+        }
+      },
+      "required": [
+        "text",
+        "citations"
+      ],
+      "title": "AnswerClaim",
+      "type": "object"
+    },
+    "AnswerOutput": {
+      "additionalProperties": false,
+      "properties": {
+        "status": {
+          "enum": [
+            "answered",
+            "insufficient_evidence"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "claims": {
+          "items": {
+            "$ref": "#/$defs/AnswerClaim"
+          },
+          "maxItems": 20,
+          "title": "Claims",
+          "type": "array"
+        },
+        "limitation": {
+          "anyOf": [
+            {
+              "maxLength": 4000,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Limitation"
+        }
+      },
+      "required": [
+        "status",
+        "claims"
+      ],
+      "title": "AnswerOutput",
+      "type": "object"
+    },
+    "Attempt": {
+      "additionalProperties": false,
+      "properties": {
+        "number": {
+          "minimum": 1,
+          "title": "Number",
+          "type": "integer"
+        },
+        "state": {
+          "enum": [
+            "Running",
+            "Completed",
+            "Failed"
+          ],
+          "title": "State",
+          "type": "string"
+        },
+        "started_at": {
+          "title": "Started At",
+          "type": "string"
+        },
+        "finished_at": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Finished At"
+        },
+        "error": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Error"
+        }
+      },
+      "required": [
+        "number",
+        "state",
+        "started_at",
+        "finished_at",
+        "error"
+      ],
+      "title": "Attempt",
+      "type": "object"
+    },
+    "AttemptPage": {
+      "additionalProperties": false,
+      "properties": {
+        "items": {
+          "items": {
+            "$ref": "#/$defs/Attempt"
+          },
+          "maxItems": 25,
+          "title": "Items",
+          "type": "array"
+        },
+        "next_before_number": {
+          "anyOf": [
+            {
+              "minimum": 2,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Next Before Number"
+        }
+      },
+      "required": [
+        "items",
+        "next_before_number"
+      ],
+      "title": "AttemptPage",
+      "type": "object"
+    },
+    "ChangeSetInput": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:-]+$",
+          "title": "Id",
+          "type": "string"
+        },
+        "repo_id": {
+          "title": "Repo Id",
+          "type": "string"
+        },
+        "branch": {
+          "title": "Branch",
+          "type": "string"
+        },
+        "commits": {
+          "items": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "minItems": 1,
+          "title": "Commits",
+          "type": "array"
+        },
+        "explicit_references": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Explicit References",
+          "type": "array"
+        },
+        "evidence_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Evidence Ids",
+          "type": "array"
+        },
+        "input_digest": {
+          "title": "Input Digest",
+          "type": "string"
+        },
+        "synthetic": {
+          "title": "Synthetic",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "repo_id",
+        "branch",
+        "commits",
+        "evidence_ids",
+        "input_digest",
+        "synthetic"
+      ],
+      "title": "ChangeSetInput",
+      "type": "object"
+    },
+    "Coverage": {
+      "additionalProperties": false,
+      "properties": {
+        "status": {
+          "enum": [
+            "known",
+            "unknown",
+            "not_connected",
+            "source_history_changed"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "coverage_version": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Coverage Version"
+        },
+        "repo_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Repo Id"
+        },
+        "branch": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Branch"
+        },
+        "observed_at": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Observed At"
+        },
+        "detected_revision": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Detected Revision"
+        },
+        "imported_revision": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Imported Revision"
+        },
+        "analysis_coverage_revision": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Analysis Coverage Revision"
+        },
+        "manifest_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Manifest Id"
+        },
+        "config_digest": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Config Digest"
+        },
+        "pending_analysis_count": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Pending Analysis Count"
+        },
+        "failed_unit_count": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Failed Unit Count"
+        },
+        "pending_review_count": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Pending Review Count"
+        },
+        "notices": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 50,
+          "title": "Notices",
+          "type": "array"
+        }
+      },
+      "required": [
+        "status",
+        "coverage_version",
+        "repo_id",
+        "branch",
+        "observed_at",
+        "detected_revision",
+        "imported_revision",
+        "analysis_coverage_revision",
+        "manifest_id",
+        "config_digest",
+        "pending_analysis_count",
+        "failed_unit_count",
+        "pending_review_count",
+        "notices"
+      ],
+      "title": "Coverage",
+      "type": "object"
+    },
+    "ErrorEnvelope": {
+      "additionalProperties": false,
+      "properties": {
+        "error": {
+          "$ref": "#/$defs/APIError"
+        }
+      },
+      "required": [
+        "error"
+      ],
+      "title": "ErrorEnvelope",
+      "type": "object"
+    },
+    "EvidenceInput": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:-]+$",
+          "title": "Id",
+          "type": "string"
+        },
+        "repo_id": {
+          "title": "Repo Id",
+          "type": "string"
+        },
+        "branch": {
+          "title": "Branch",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "commit_message",
+            "diff",
+            "document",
+            "discussion_export"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "revision": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Revision"
+        },
+        "locator": {
+          "additionalProperties": true,
+          "title": "Locator",
+          "type": "object"
+        },
+        "content": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Content"
+        },
+        "availability": {
+          "enum": [
+            "available",
+            "missing",
+            "skipped",
+            "binary",
+            "truncated"
+          ],
+          "title": "Availability",
+          "type": "string"
+        },
+        "limitation": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Limitation"
+        },
+        "source_time": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Time"
+        },
+        "synthetic": {
+          "title": "Synthetic",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "repo_id",
+        "branch",
+        "kind",
+        "revision",
+        "locator",
+        "content",
+        "availability",
+        "synthetic"
+      ],
+      "title": "EvidenceInput",
+      "type": "object"
+    },
+    "OriginalReason": {
+      "additionalProperties": false,
+      "properties": {
+        "text": {
+          "anyOf": [
+            {
+              "maxLength": 20000,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Text"
+        },
+        "evidence_ids": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 100,
+          "title": "Evidence Ids",
+          "type": "array"
+        },
+        "status": {
+          "enum": [
+            "documented",
+            "unknown"
+          ],
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "status"
+      ],
+      "title": "OriginalReason",
+      "type": "object"
+    },
+    "Proposal": {
+      "additionalProperties": false,
+      "properties": {
+        "title": {
+          "maxLength": 240,
+          "minLength": 1,
+          "title": "Title",
+          "type": "string"
+        },
+        "description": {
+          "maxLength": 20000,
+          "minLength": 1,
+          "title": "Description",
+          "type": "string"
+        },
+        "reason": {
+          "$ref": "#/$defs/OriginalReason"
+        },
+        "evidence_ids": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 100,
+          "minItems": 1,
+          "title": "Evidence Ids",
+          "type": "array"
+        }
+      },
+      "required": [
+        "title",
+        "description",
+        "reason",
+        "evidence_ids"
+      ],
+      "title": "Proposal",
+      "type": "object"
+    },
+    "QuestionInput": {
+      "additionalProperties": false,
+      "properties": {
+        "question": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "title": "Question",
+          "type": "string"
+        }
+      },
+      "required": [
+        "question"
+      ],
+      "title": "QuestionInput",
+      "type": "object"
+    },
+    "RetryInput": {
+      "additionalProperties": false,
+      "properties": {
+        "mutation_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:-]+$",
+          "title": "Mutation Id",
+          "type": "string"
+        },
+        "expected_version": {
+          "minimum": 1,
+          "title": "Expected Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "mutation_id",
+        "expected_version"
+      ],
+      "title": "RetryInput",
+      "type": "object"
+    },
+    "SyncInput": {
+      "additionalProperties": false,
+      "properties": {
+        "mutation_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:-]+$",
+          "title": "Mutation Id",
+          "type": "string"
+        },
+        "configuration_reference": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Configuration Reference",
+          "type": "string"
+        }
+      },
+      "required": [
+        "mutation_id",
+        "configuration_reference"
+      ],
+      "title": "SyncInput",
+      "type": "object"
+    },
+    "TaskAction": {
+      "additionalProperties": false,
+      "properties": {
+        "outcome": {
+          "enum": [
+            "queued",
+            "already_active",
+            "unchanged",
+            "retry_required"
+          ],
+          "title": "Outcome",
+          "type": "string"
+        },
+        "task_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Task Id"
+        },
+        "task_version": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Task Version"
+        }
+      },
+      "required": [
+        "outcome",
+        "task_id",
+        "task_version"
+      ],
+      "title": "TaskAction",
+      "type": "object"
+    },
+    "TaskDetail": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:-]+$",
+          "title": "Id",
+          "type": "string"
+        },
+        "kind": {
+          "maxLength": 80,
+          "minLength": 1,
+          "title": "Kind",
+          "type": "string"
+        },
+        "state": {
+          "enum": [
+            "Queued",
+            "Running",
+            "Completed",
+            "Failed"
+          ],
+          "title": "State",
+          "type": "string"
+        },
+        "version": {
+          "minimum": 1,
+          "title": "Version",
+          "type": "integer"
+        },
+        "repo_id": {
+          "title": "Repo Id",
+          "type": "string"
+        },
+        "branch": {
+          "title": "Branch",
+          "type": "string"
+        },
+        "target_revision": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Target Revision"
+        },
+        "queued_at": {
+          "title": "Queued At",
+          "type": "string"
+        },
+        "started_at": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Started At"
+        },
+        "finished_at": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Finished At"
+        },
+        "completed_units": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Completed Units"
+        },
+        "required_units": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Required Units"
+        },
+        "error": {
+          "anyOf": [
+            {
+              "maxLength": 4000,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Error"
+        },
+        "synthetic": {
+          "title": "Synthetic",
+          "type": "boolean"
+        },
+        "manifest_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Manifest Id"
+        },
+        "config_digest": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Config Digest"
+        },
+        "attempts": {
+          "$ref": "#/$defs/AttemptPage"
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "state",
+        "version",
+        "repo_id",
+        "branch",
+        "target_revision",
+        "queued_at",
+        "started_at",
+        "finished_at",
+        "completed_units",
+        "required_units",
+        "synthetic",
+        "manifest_id",
+        "config_digest",
+        "attempts"
+      ],
+      "title": "TaskDetail",
+      "type": "object"
+    },
+    "TaskPage": {
+      "additionalProperties": false,
+      "properties": {
+        "items": {
+          "items": {
+            "$ref": "#/$defs/TaskSummary"
+          },
+          "maxItems": 100,
+          "title": "Items",
+          "type": "array"
+        },
+        "next_cursor": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Next Cursor"
+        }
+      },
+      "required": [
+        "items",
+        "next_cursor"
+      ],
+      "title": "TaskPage",
+      "type": "object"
+    },
+    "TaskSummary": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:-]+$",
+          "title": "Id",
+          "type": "string"
+        },
+        "kind": {
+          "maxLength": 80,
+          "minLength": 1,
+          "title": "Kind",
+          "type": "string"
+        },
+        "state": {
+          "enum": [
+            "Queued",
+            "Running",
+            "Completed",
+            "Failed"
+          ],
+          "title": "State",
+          "type": "string"
+        },
+        "version": {
+          "minimum": 1,
+          "title": "Version",
+          "type": "integer"
+        },
+        "repo_id": {
+          "title": "Repo Id",
+          "type": "string"
+        },
+        "branch": {
+          "title": "Branch",
+          "type": "string"
+        },
+        "target_revision": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Target Revision"
+        },
+        "queued_at": {
+          "title": "Queued At",
+          "type": "string"
+        },
+        "started_at": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Started At"
+        },
+        "finished_at": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Finished At"
+        },
+        "completed_units": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Completed Units"
+        },
+        "required_units": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Required Units"
+        },
+        "error": {
+          "anyOf": [
+            {
+              "maxLength": 4000,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Error"
+        },
+        "synthetic": {
+          "title": "Synthetic",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "state",
+        "version",
+        "repo_id",
+        "branch",
+        "target_revision",
+        "queued_at",
+        "started_at",
+        "finished_at",
+        "completed_units",
+        "required_units",
+        "synthetic"
+      ],
+      "title": "TaskSummary",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "error": {
+      "$ref": "#/$defs/ErrorEnvelope"
+    },
+    "analysis": {
+      "$ref": "#/$defs/AnalysisInput"
+    },
+    "answer": {
+      "$ref": "#/$defs/AnswerOutput"
+    },
+    "task_page": {
+      "$ref": "#/$defs/TaskPage"
+    },
+    "task_detail": {
+      "$ref": "#/$defs/TaskDetail"
+    },
+    "attempt_page": {
+      "$ref": "#/$defs/AttemptPage"
+    },
+    "coverage": {
+      "$ref": "#/$defs/Coverage"
+    },
+    "question": {
+      "$ref": "#/$defs/QuestionInput"
+    },
+    "sync": {
+      "$ref": "#/$defs/SyncInput"
+    },
+    "retry": {
+      "$ref": "#/$defs/RetryInput"
+    },
+    "task_action": {
+      "$ref": "#/$defs/TaskAction"
+    }
+  },
+  "required": [
+    "error",
+    "analysis",
+    "answer",
+    "task_page",
+    "task_detail",
+    "attempt_page",
+    "coverage",
+    "question",
+    "sync",
+    "retry",
+    "task_action"
+  ],
+  "title": "AdapterSchemas",
+  "type": "object"
+}

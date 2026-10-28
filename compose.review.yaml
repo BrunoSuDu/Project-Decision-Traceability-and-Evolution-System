@@ -1,0 +1,28 @@
+name: iacd-review
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: decision_review
+      POSTGRES_DB: decision_review
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set a local password in .env}
+    volumes:
+      - review_postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U decision_review -d decision_review"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+  web:
+    build: .
+    environment:
+      DATABASE_URL: postgresql+psycopg://decision_review:${POSTGRES_PASSWORD:?Set a local password in .env}@db:5432/decision_review
+      REVIEWER_ID: ${REVIEWER_ID:-local-reviewer}
+      REVIEWER_NAME: ${REVIEWER_NAME:-Local reviewer}
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+volumes:
+  review_postgres:

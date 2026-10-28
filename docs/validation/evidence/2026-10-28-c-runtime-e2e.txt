@@ -1,0 +1,165 @@
+
+===== 1. init-db (B schema v2 + C runtime schema v1) =====
+{"runtime_schema": "created", "configuration": {"config_reference": "demo-source", "repo_id": "synthetic-demo", "branch": "main", "github_repo": null, "max_diff_lines": 200, "provider": "scripted", "synthetic": true, "poll_interval_seconds": 3, "worker_id": "worker-1", "database": "postgresql+psycopg"}}
+
+===== 2. start web + worker as separate processes =====
+{
+ "status": "ok",
+ "storage_adapter": "postgresql"
+}
+{
+ "counts": {
+  "pending": 0,
+  "approved": 0,
+  "rejected": 0
+ },
+ "total": 0,
+ "synthetic_only": false,
+ "completed_analyses": 0,
+ "empty_analyses": 0,
+ "reviewer": {
+  "id": "demo-reviewer",
+  "name": "Demo reviewer",
+  "identity_assurance": "declared_demo"
+ },
+ "services": {
+  "answers_connected": false,
+  "tasks_connected": true,
+  "configuration_reference": "demo-source"
+ }
+}
+
+===== 3. manual sync via the Web API =====
+{
+ "outcome": "already_active",
+ "task_id": "task-1fbaabaa3fe54a8a85c01559f9b5e5b8",
+ "task_version": 2
+}
+
+=====    same request ID again (idempotent receipt) =====
+{
+ "outcome": "already_active",
+ "task_id": "task-1fbaabaa3fe54a8a85c01559f9b5e5b8",
+ "task_version": 2
+}
+task-1fbaabaa3 Completed Source sync (detected change)  units 4 / 4 target 4706385 |
+
+===== 4. task detail =====
+{
+ "id": "task-1fbaabaa3fe54a8a85c01559f9b5e5b8",
+ "kind": "Source sync (detected change)",
+ "state": "Completed",
+ "version": 3,
+ "repo_id": "synthetic-demo",
+ "branch": "main",
+ "target_revision": "4706385de6d54badb71bf33e53980177e048108a",
+ "queued_at": "2026-10-28T18:13:13.688306+00:00",
+ "started_at": "2026-10-28T18:13:13.696037+00:00",
+ "finished_at": "2026-10-28T18:13:18.689597+00:00",
+ "completed_units": 4,
+ "required_units": 4,
+ "error": null,
+ "synthetic": true,
+ "manifest_id": "manifest-ba20ee16d26ff17a48017025eefed3f9",
+ "config_digest": "bc258b3cb3a67a40423c19c164e65c28a72eb4da8bd5feb5ff3d20c34f3521b8",
+ "attempts": {
+  "items": [
+   {
+    "number": 1,
+    "state": "Completed",
+    "started_at": "2026-10-28T18:13:13.696037+00:00",
+    "finished_at": "2026-10-28T18:13:18.689597+00:00",
+    "error": null
+   }
+  ],
+  "next_before_number": null
+ }
+}
+
+===== 5. unchanged source: poll creates no work (wait 2 poll intervals) =====
+task-1fbaabaa3 Completed Source sync (detected change)  units 4 / 4 target 4706385 |
+
+===== 6. new commit on the source -> automatic detection =====
+task-212deb143 Completed Source sync (detected change)  units 5 / 5 target 5409245 |
+task-1fbaabaa3 Completed Source sync (detected change)  units 4 / 4 target 4706385 |
+2026-10-28 18:13:27,790 INFO task_runtime.worker: Detected main at 5409245e4593; queued task-212deb1434eb494f9ec668e1c621c848
+2026-10-28 18:13:27,879 INFO task_runtime.worker: Froze task-212deb1434eb494f9ec668e1c621c848: 5 unit(s) at 5409245e4593
+
+===== 7. crash: kill -9 the worker in the middle of a task =====
+worker killed (SIGKILL) while running task-b3caaf99e5864d9e877685e505d2dc0a
+task-b3caaf99e Running   Source sync (detected change)  units 5 / 6 target 123d384 |
+task-212deb143 Completed Source sync (detected change)  units 5 / 5 target 5409245 |
+task-1fbaabaa3 Completed Source sync (detected change)  units 4 / 4 target 4706385 |
+<scratch>/run_e2e.sh: line 15:  2887 Killed                  $PY -m task_runtime worker >> $S/worker.log 2>&1
+
+===== 8. restart worker -> startup recovery marks the task Failed (interrupted) =====
+task-b3caaf99e Failed    Source sync (detected change)  units 5 / 6 target 123d384 | Interrupted: the worker stopped while this task was running. Use Retry to continue.
+task-212deb143 Completed Source sync (detected change)  units 5 / 5 target 5409245 |
+task-1fbaabaa3 Completed Source sync (detected change)  units 4 / 4 target 4706385 |
+
+=====    a sync now says retry_required (failed work is not silently replaced) =====
+{
+ "outcome": "retry_required",
+ "task_id": "task-b3caaf99e5864d9e877685e505d2dc0a",
+ "task_version": 3
+}
+
+===== 9. manual retry via the Web API =====
+{
+ "outcome": "queued",
+ "task_id": "task-b3caaf99e5864d9e877685e505d2dc0a",
+ "task_version": 5
+}
+task-b3caaf99e Completed Source sync (detected change)  units 6 / 6 target 123d384 |
+task-212deb143 Completed Source sync (detected change)  units 5 / 5 target 5409245 |
+task-1fbaabaa3 Completed Source sync (detected change)  units 4 / 4 target 4706385 |
+{
+ "items": [
+  {
+   "number": 2,
+   "state": "Completed",
+   "started_at": "2026-10-28T18:13:44.261307+00:00",
+   "finished_at": "2026-10-28T18:13:45.526946+00:00",
+   "error": null
+  },
+  {
+   "number": 1,
+   "state": "Failed",
+   "started_at": "2026-10-28T18:13:34.291113+00:00",
+   "finished_at": "2026-10-28T18:13:41.199282+00:00",
+   "error": "Interrupted: the worker stopped while this task was running. Use Retry to continue."
+  }
+ ],
+ "next_before_number": null
+}
+
+===== 10. restart web and worker: records persist in PostgreSQL =====
+task-b3caaf99e Completed Source sync (detected change)  units 6 / 6 target 123d384 |
+task-212deb143 Completed Source sync (detected change)  units 5 / 5 target 5409245 |
+task-1fbaabaa3 Completed Source sync (detected change)  units 4 / 4 target 4706385 |
+6 candidates, synthetic = {True}
+
+===== 11. coverage =====
+{
+ "status": "known",
+ "coverage_version": "7214eb4914870551be71a0c9d767f6ca",
+ "repo_id": "synthetic-demo",
+ "branch": "main",
+ "observed_at": "2026-10-28T18:13:51.686224+00:00",
+ "detected_revision": "123d384e958c075f950f56799ba0d642851ddf64",
+ "imported_revision": "123d384e958c075f950f56799ba0d642851ddf64",
+ "analysis_coverage_revision": "123d384e958c075f950f56799ba0d642851ddf64",
+ "manifest_id": "manifest-064bd14ec3cc3eed9220b6f2a509f6fe",
+ "config_digest": "bc258b3cb3a67a40423c19c164e65c28a72eb4da8bd5feb5ff3d20c34f3521b8",
+ "pending_analysis_count": 0,
+ "failed_unit_count": 0,
+ "pending_review_count": 6,
+ "notices": [
+  "Pending review count covers all stored candidates in this PoC database."
+ ]
+}
+
+===== 12. source repository still untouched =====
+123d384 chore: add extra file
+5409245 docs: add design notes
+4706385 build: pin the web framework

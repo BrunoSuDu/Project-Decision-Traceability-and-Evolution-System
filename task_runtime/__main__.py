@@ -1,0 +1,97 @@
+"""Entry points: python -m task_runtime {init-db,web,worker,poll,status,healthcheck}."""
+
+import argparse
+import json
+import logging
+import signal
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+
+from review_app.database import make_engine
+
+
+def build_app(config=None):
+    """B's Web/API composed with C's real TaskService (same database)."""
+    from review_app.integrations import Services
+    from review_app.web import Settings, create_app
+
+    from .config import RuntimeConfig
+    from .schema import initialize_runtime
+    from .service import RuntimeTaskService
+
+    config = config or RuntimeConfig.from_env()
+    engine = make_engine(config.database_url)
+    initialize_runtime(engine)
+    services = Services(tasks=RuntimeTaskService(engine, config), configuration_reference=config.config_reference)
+    import os
+    settings = Settings(config.database_url, os.environ.get("REVIEWER_ID", "local-reviewer"),
+                        os.environ.get("REVIEWER_NAME", "Local reviewer"))
+    return create_app(settings, services)
+
+
+def main(argv=None):
+    from .config import RuntimeConfig
+    from .schema import initialize_runtime
+
+    parser = argparse.ArgumentParser(description="C runtime: Web/API composition, worker and polling")
+    parser.add_argument("command", choices=["init-db", "web", "worker", "poll", "status", "healthcheck"])
+    parser.add_argument("--host", default="127.0.0.1")
+    parser.add_argument("--port", type=int, default=8000)
+    parser.add_argument("--once", action="store_true", help="worker: process at most one task, then exit")
+    parser.add_argument("--max-age", type=int, default=120, help="healthcheck: max heartbeat age in seconds")
+    args = parser.parse_args(argv)
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+
+    if args.command == "healthcheck":
+        config = RuntimeConfig.from_env()
+        try:
+            stamp = Path(config.heartbeat_path).read_text(encoding="utf-8")
+            age = (datetime.now(timezone.utc) - datetime.fromisoformat(stamp)).total_seconds()
+        except (OSError, TypeError, ValueError):
+            return 1
+        return 0 if age <= args.max_age else 1
+
+    config = RuntimeConfig.from_env()
+    if args.command == "web":
+        import uvicorn
+        uvicorn.run(build_app(config), host=args.host, port=args.port, log_level="info")
+        return 0
+
+    engine = make_engine(config.database_url)
+    try:
+        outcome = initialize_runtime(engine)
+        if args.command == "init-db":
+            print(json.dumps({"runtime_schema": outcome, "configuration": config.describe()}))
+            return 0
+        from .worker import Worker
+        if args.command == "status":
+            from .service import RuntimeTaskService
+            service = RuntimeTaskService(engine, config)
+            from review_app.storage import Store
+            with Store(engine).read_snapshot() as session:
+                coverage = service.coverage(session)
+            print(json.dumps({"tasks": service.list(10, None)["items"], "coverage": coverage}, indent=2))
+            return 0
+        worker = Worker(engine, config)
+        if args.command == "poll":
+            print(json.dumps({"poll": worker.poll_once()}))
+            return 0
+        if args.once:
+            worker.recover()
+            print(json.dumps({"result": worker.run_once()}))
+            return 0
+
+        def stop(signum, _frame):
+            logging.getLogger("task_runtime").info("Signal %s received; stopping after the current unit", signum)
+            worker.stopping = True
+        signal.signal(signal.SIGTERM, stop)
+        signal.signal(signal.SIGINT, stop)
+        worker.run_forever()
+        return 0
+    finally:
+        engine.dispose()
+
+
+if __name__ == "__main__":
+    sys.exit(main())

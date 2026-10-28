@@ -61,3 +61,7 @@ Full PoC acceptance, real-answer semantics, source coverage and C worker recover
 5. Verify actual import -> review -> timeline/question operation, source updates, interrupted/stale attempts and full recovery/reproduction before declaring the three-runtime PoC passed.
 
 See [open findings](OPEN_FINDINGS.md), the [work plan](../planning/PLANO_TRABALHO_EQUIPA_PT.md), [acceptance](../validation/ACCEPTANCE.md) and the [runbook](../runbooks/LOCAL_RUN.md).
+
+## Addendum: member C runtime, 2026-10-28 (Europe/Lisbon)
+
+Member C (role confirmed by the requester) added `task_runtime/`: real `TaskService` for B's Web/API, a fenced serial worker with polling, frozen manifests, per-unit atomic completion via B's `store_analysis(session=...)`, analysis-key reuse, startup recovery and manual retry, plus `compose.poc.yaml` for Web + worker + PostgreSQL. Verified natively on PostgreSQL 16.15 (95/95 tests; end-to-end run with crash recovery); Docker images not yet built. See the [C session](sessions/2026-10-28-c-runtime.md), [runbook](../runbooks/C_RUNTIME.md) and [ADR-0003](../decisions/ADR-0003-c-task-execution.md). The A answer provider and a real-model run through the worker remain open.

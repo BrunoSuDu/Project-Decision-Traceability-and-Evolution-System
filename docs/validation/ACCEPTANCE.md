@@ -150,3 +150,35 @@ Choose CI/deployment products only after evaluating the architecture-derived cri
 For each executed check record the AC ID, tester/assistant, recorded time, source and application revisions (or identified working-tree state), configuration, environment, input, command/procedure, expected/actual result, raw evidence location and limitation.
 
 Use Not run, Failed, Passed or Blocked with evidence. Record limited component coverage explicitly. Keep secrets and sensitive source content out of published evidence. Correct a result by appending a new observation, preserving the earlier failure and its fix.
+
+## Member C runtime checkpoint, 2026-10-28
+
+Environment: Linux, Python 3.13.18, SQLite and a disposable native PostgreSQL 16.15 cluster; scripted provider (no model); a synthetic 4-commit fixture source. See the [C session](../memory/sessions/2026-10-28-c-runtime.md) and [end-to-end evidence](evidence/2026-10-28-c-runtime-e2e.txt). Full suite on PostgreSQL: 95 run / 95 passed; on SQLite: 91 passed / 4 PostgreSQL-only skipped.
+
+| AC link | Observed C result | Remaining limit |
+| --- | --- | --- |
+| AC-08 | New commit detected by polling creates exactly one task; unchanged branch creates none; only the new unit is analysed | Synthetic fixture source, not the demonstration repository |
+| AC-09 | Web sync/retry drive the real task service; four states, attempts and errors visible in B's UI; idempotent request IDs | B's UI wording for synthetic tasks says "no real worker execution" |
+| AC-11 | Web and worker restarted; tasks, attempts and candidates still present in PostgreSQL | Docker volume persistence not run |
+| AC-12 | Repeat sync reuses all analysis keys (no AI call); approved edit survives a later import | Real model identity not exercised |
+| AC-13 | `kill -9` during a task -> next start marks it Failed (interrupted), stale attempt refused, retry completes the remaining unit without duplicates | Single worker only |
+| AC-16 | Same code with scripted/SQLite and ollama/PostgreSQL configurations from the environment; no secret in digests | Ollama path not executed |
+| AC-17 | Runbook and Compose file for Web + worker + PostgreSQL | Not yet reproduced by another member; images not built |
+| AC-19 | Source HEAD, status and object count unchanged after runs; worker mounts the source read-only | — |
+
+No full PoC requirement is promoted to Passed by this checkpoint.
+
+### Member C Docker Compose run, 2026-10-28
+
+Requester's Windows PC, Docker Desktop (engine 29.8.2, Compose v5.5.1), `compose.poc.yaml` on `feat/c-worker-runtime` (3779329 plus the scripted-delay passthrough). Scripted provider, so candidates are synthetic. Source: a git-ignored local copy of this project's `origin/develop` (b692ea3, 16 commits), because A's `git-CI-tutorial-LAIA` was not accessible to this account. See the [Docker evidence](evidence/2026-10-28-c-docker-run.txt).
+
+| AC link | Observed in containers |
+| --- | --- |
+| AC-17 (partial) | `up --build` built `iacd-runtime:local`; `db` healthy, `web` on 127.0.0.1:8000, `worker` running |
+| AC-08 | Polling detected the source (13/13 units); unchanged branch created no task; a new commit created one task |
+| AC-13 | `docker compose kill worker` during a Running task -> on restart Failed ("Interrupted..."); sync returned `retry_required`; retry completed 14/14; attempt 1 error retained; 13 -> 14 candidates, no duplicates |
+| AC-11 | `down` + `up` with the named volume: tasks and candidates preserved |
+| NFR-04 | With the worker stopped, the Web/API kept serving stored candidates (run 1) |
+| AC-09 | Run 1 with a missing source: task Failed with "Branch 'main' was not found in the configured source." |
+
+Not run: Ollama profile, a teammate reproducing the start (AC-17 remains partial).

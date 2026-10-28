@@ -34,6 +34,8 @@ At the 2026-10-23 setup checkpoint, four pipeline files were imported selectivel
 | [B design outline](docs/planning/B_DESIGN_OUTLINE.md) | Proposed B deliverables, dependency gates, acceptance scenarios and open decisions |
 | [B data and API contract](docs/architecture/B_DATA_AND_API_CONTRACT.md) | Proposed logical data model, review/task protocols, operations and synthetic examples |
 | [B implementation technology record](docs/decisions/ADR-0002-b-review-implementation.md) | Local review implementation choices, PostgreSQL target and verification limits |
+| [C runtime runbook](docs/runbooks/C_RUNTIME.md) | Web + worker + PostgreSQL startup, configuration, failure behaviour and checks |
+| [C task execution decision](docs/decisions/ADR-0003-c-task-execution.md) | Database-backed tasks, fenced serial worker, recovery and trade-offs (Proposed) |
 
 The existing engineering workbook remains unchanged. Its Architecture sheet still has pending drawing links; the Markdown views are drafts for review before updating that register.
 

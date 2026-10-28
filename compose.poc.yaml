@@ -1,0 +1,112 @@
+# Member C: the three-runtime PoC on one host (VIEW-DEP, ADR-0001).
+#   db      PostgreSQL: B's review schema + C's runtime tables (named volume, survives restarts)
+#   web     B's Web/API composed with C's real task service  -> http://localhost:8000
+#   worker  C's serial worker: polling, task execution, recovery; reads the source read-only
+# Optional AI: start one Ollama service from compose.analysis.yaml, or use the default
+# scripted provider (no model; everything it stores is labelled synthetic).
+# See docs/runbooks/C_RUNTIME.md.
+name: iacd-poc
+
+x-runtime: &runtime
+  build:
+    context: .
+    dockerfile: runtime.Dockerfile
+  image: iacd-runtime:local
+  environment: &env
+    DATABASE_URL: postgresql+psycopg://decision_review:${POSTGRES_PASSWORD:?Set a local password in .env}@db:5432/decision_review
+    SOURCE_CONFIG_ID: ${SOURCE_CONFIG_ID:-demo-source}
+    SOURCE_REPO_PATH: /repo
+    SOURCE_REPO_ID: ${SOURCE_REPO_ID:-git-CI-tutorial-LAIA}
+    SOURCE_BRANCH: ${SOURCE_BRANCH:-main}
+    SOURCE_EXPECTED_HEAD: ${SOURCE_EXPECTED_HEAD:-}
+    SOURCE_GITHUB_REPO: ${SOURCE_GITHUB_REPO:-}
+    ANALYZER_PROVIDER: ${ANALYZER_PROVIDER:-scripted}
+    ANALYZER_MODEL: ${ANALYZER_MODEL:-qwen3.5:4b-q4_K_M}
+    ANALYZER_OLLAMA_URL: ${ANALYZER_OLLAMA_URL:-http://ollama:11434}
+    ANALYZER_TIMEOUT: ${ANALYZER_TIMEOUT:-300}
+    ANALYZER_NUM_CTX: ${ANALYZER_NUM_CTX:-8192}
+    ANALYZER_SCRIPTED_DELAY: ${ANALYZER_SCRIPTED_DELAY:-0}   # scripted demo only: seconds per step, to watch/kill a running task
+    POLL_INTERVAL_SECONDS: ${POLL_INTERVAL_SECONDS:-60}
+    REVIEWER_ID: ${REVIEWER_ID:-local-reviewer}
+    REVIEWER_NAME: ${REVIEWER_NAME:-Local reviewer}
+  depends_on:
+    db:
+      condition: service_healthy
+  restart: unless-stopped
+
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: decision_review
+      POSTGRES_DB: decision_review
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set a local password in .env}
+    volumes:
+      - poc_postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U decision_review -d decision_review"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+
+  web:
+    <<: *runtime
+    command: ["web", "--host", "0.0.0.0", "--port", "8000"]
+    ports:
+      - "127.0.0.1:8000:8000"   # local only; no authentication beyond the declared demo identity
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=5)"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+
+  worker:
+    <<: *runtime
+    command: ["worker"]
+    environment:
+      <<: *env
+      WORKER_ID: worker-1
+      WORKER_HEARTBEAT_PATH: /tmp/worker-heartbeat
+    volumes:
+      - type: bind
+        source: ${SOURCE_REPO:-./git-CI-tutorial-LAIA}
+        target: /repo
+        read_only: true          # C-02: sources are never modified
+    stop_grace_period: 30s       # lets the current unit finish; otherwise startup recovery marks it Failed
+    healthcheck:
+      test: ["CMD", "python", "-m", "task_runtime", "healthcheck", "--max-age", "120"]
+      interval: 15s
+      timeout: 5s
+      retries: 4
+
+  # Optional real AI (ANALYZER_PROVIDER=ollama): start with --profile nvidia or --profile cpu.
+  # Same image/volume as member A's compose.analysis.yaml, so the model downloads once.
+  ollama-nvidia: &ollama
+    image: ollama/ollama:0.40.3
+    profiles: [nvidia]
+    volumes:
+      - ollama_models:/root/.ollama
+    environment:
+      OLLAMA_MAX_LOADED_MODELS: "1"
+      OLLAMA_NUM_PARALLEL: "1"
+    networks:
+      default:
+        aliases: [ollama]
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+
+  ollama-cpu:
+    <<: *ollama
+    profiles: [cpu]
+    deploy: {}
+
+volumes:
+  poc_postgres:
+  ollama_models:
+    name: iacd-analysis_ollama_models

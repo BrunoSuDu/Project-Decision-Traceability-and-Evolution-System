@@ -1,0 +1,153 @@
+Member C Docker Compose run, 2026-10-28, requester's Windows PC (Docker Desktop, engine 29.8.2, Compose v5.5.1).
+Code: feat/c-worker-runtime at 3779329 plus the ANALYZER_SCRIPTED_DELAY passthrough in compose.poc.yaml. Provider: scripted (no model; all candidates synthetic=true).
+Transcript headers (user, host, process) and PowerShell stderr wrappers were removed; the database password was never printed.
+
+################ Run 1: source git-CI-tutorial-LAIA not accessible to this account (clone failed) ################
+===== 1. Docker engine =====
+docker : failed to connect to the docker API at npipe:////./pipe/dockerDesktopLinuxEngine; check if the path is correct 
+and if the daemon is running: open //./pipe/dockerDesktopLinuxEngine: The system cannot find the file specified.
+Starting Docker Desktop...
+29.8.2
+Client 29.8.2 / Server 29.8.2
+Docker Compose version v5.5.1
+===== 2. Code revision =====
+feat/c-worker-runtime
+3779329 (HEAD -> feat/c-worker-runtime, origin/feat/c-worker-runtime) docs(runtime): record C runbook, ADR-0003 and veri
+fication evidence
+===== 3. Demo source (A's selection, pinned) =====
+Cloning into 'git-CI-tutorial-LAIA'...
+remote: Repository not found.
+fatal: repository 'https://github.com/BossCat9099/git-CI-tutorial-LAIA.git/' not found
+fatal: cannot change to 'git-CI-tutorial-LAIA': No such file or directory
+===== 4. Local configuration (.env is git-ignored; password never printed) =====
+.env
+===== 5. docker compose up --build =====
+ Container iacd-poc-db-1 Created
+ Container iacd-poc-worker-1 Creating
+ Container iacd-poc-web-1 Creating
+ Container iacd-poc-web-1 Created
+ Container iacd-poc-worker-1 Created
+ Container iacd-poc-db-1 Starting
+ Container iacd-poc-db-1 Started
+ Container iacd-poc-db-1 Waiting
+ Container iacd-poc-db-1 Waiting
+ Container iacd-poc-db-1 Healthy
+ Container iacd-poc-worker-1 Starting
+ Container iacd-poc-db-1 Healthy
+ Container iacd-poc-web-1 Starting
+ Container iacd-poc-worker-1 Started
+ Container iacd-poc-web-1 Started
+health: {"status":"ok","storage_adapter":"postgresql"}
+===== 6. Manual sync through the Web API =====
+{"outcome":"queued","task_id":"task-7f2ef9815a214330921b4c3e9e6ffd08","task_version":1}
+task-7f2ef9815 Failed    units / target         | Branch 'main' was not found in the configured source.
+candidates: 0; synthetic:
+===== 7. Unchanged source: wait two poll intervals, no new task =====
+task-7f2ef9815 Failed    units / target         | Branch 'main' was not found in the configured source.
+===== 8. Web keeps working while the worker is stopped (NFR-04) =====
+docker :  Container iacd-poc-worker-1 Stopping
+ Container iacd-poc-worker-1 Stopped
+candidates with worker stopped: 0
+ Container iacd-poc-worker-1 Starting
+ Container iacd-poc-worker-1 Started
+===== 9. Restart everything (down + up): data persists in the volume (AC-11) =====
+ Container iacd-poc-db-1 Removed
+ Network iacd-poc_default Removing
+ Network iacd-poc_default Removed
+ Container iacd-poc-worker-1 Starting
+ Container iacd-poc-web-1 Starting
+ Container iacd-poc-worker-1 Started
+ Container iacd-poc-web-1 Started
+task-7f2ef9815 Failed    units / target         | Branch 'main' was not found in the configured source.
+candidates after restart: 0
+===== 10. Coverage =====
+
+################ Run 2: source = local read-only copy of this project's origin/develop (b692ea3) ################
+3779329 (HEAD -> feat/c-worker-runtime, origin/feat/c-worker-runtime) docs(runtime): record C runbook, ADR-0003 and veri
+fication evidence
+===== 1. Source: local read-only copy of origin/develop (git-ignored .local/) =====
+b692ea3 (HEAD -> develop, origin/develop) feat(analysis): integrate A evidence pipeline and reconciliation (#5)
+8610806 fix(integration): merge A/B reconciliation (#6)
+3bcf38f fix(integration): reconcile A and B merge
+commits in source: 16
+===== 2. Configuration (.env, password unchanged and not printed) =====
+ Container iacd-poc-db-1 Healthy
+ Container iacd-poc-worker-1 Starting
+ Container iacd-poc-db-1 Healthy
+ Container iacd-poc-web-1 Starting
+ Container iacd-poc-worker-1 Started
+ Container iacd-poc-web-1 Started
+NAME                IMAGE                COMMAND                  SERVICE   CREATED         STATUS                            PORTS
+iacd-poc-db-1       postgres:17          "docker-entrypoint.s..."   db        2 minutes ago   Up 2 minutes (healthy)            5432/tcp
+iacd-poc-web-1      iacd-runtime:local   "python -m task_runt..."   web       9 seconds ago   Up 4 seconds (health: starting)   127.0.0.1:8000->8000/tcp
+iacd-poc-worker-1   iacd-runtime:local   "python -m task_runt..."   worker    9 seconds ago   Up 4 seconds (health: starting)
+services: {"answers_connected":false,"tasks_connected":true,"configuration_reference":"project-develop"}
+===== 3. First sync (manual via API, or already detected by polling) =====
+{"outcome":"already_active","task_id":"task-f2df8485e337478c8533777bcaf7757b","task_version":2}
+final state: Completed
+task-f2df8485e Completed Source sync (detected change)  units 13/13 target b692ea3 |
+candidates: 13 (synthetic: True)
+===== 4. Unchanged source: two poll intervals, no new task =====
+task-f2df8485e Completed Source sync (detected change)  units 13/13 target b692ea3 |
+===== 5. New commit on the source -> detected automatically =====
+task-38be5531f Running   Source sync (detected change)  units / target         |
+task-f2df8485e Completed Source sync (detected change)  units 13/13 target b692ea3 |
+===== 6. Crash: docker compose kill worker while the task is Running =====
+state before kill: Running
+ Container iacd-poc-worker-1 Killing
+ Container iacd-poc-worker-1 Killed
+task-38be5531f Running   Source sync (detected change)  units / target         |
+task-f2df8485e Completed Source sync (detected change)  units 13/13 target b692ea3 |
+ Container iacd-poc-db-1 Waiting
+ Container iacd-poc-db-1 Healthy
+ Container iacd-poc-worker-1 Starting
+ Container iacd-poc-worker-1 Started
+task-38be5531f Failed    Source sync (detected change)  units / target         | Interrupted: the worker stopped while this task was running. Use Retry to continue.
+task-f2df8485e Completed Source sync (detected change)  units 13/13 target b692ea3 |
+after restart: Failed | Interrupted: the worker stopped while this task was running. Use Retry to continue.
+===== 7. A sync now reports retry_required; manual retry via API =====
+{"outcome":"retry_required","task_id":"task-38be5531fd6e40c882625234e38c30da","task_version":3}
+{"outcome":"queued","task_id":"task-38be5531fd6e40c882625234e38c30da","task_version":5}
+after retry: Completed
+task-38be5531f Completed Source sync (detected change)  units 14/14 target 091fb3b |
+task-f2df8485e Completed Source sync (detected change)  units 13/13 target b692ea3 |
+attempt 2: Completed |
+attempt 1: Failed | Interrupted: the worker stopped while this task was running. Use Retry to continue.
+candidates now: 14 (before new commit: 13)
+===== 8. down + up: records persist in the PostgreSQL volume =====
+ Network iacd-poc_default Removing
+ Network iacd-poc_default Removed
+ Container iacd-poc-worker-1 Starting
+ Container iacd-poc-web-1 Started
+ Container iacd-poc-worker-1 Started
+task-38be5531f Completed Source sync (detected change)  units 14/14 target 091fb3b |
+task-f2df8485e Completed Source sync (detected change)  units 13/13 target b692ea3 |
+candidates after restart: 14
+===== 9. Coverage =====
+{
+    "status":  "known",
+    "coverage_version":  "167a12d87a822fd0ca04dc14d1ce165c",
+    "repo_id":  "decision-traceability-system",
+    "branch":  "develop",
+    "observed_at":  "2026-10-28T19:30:47.845996+00:00",
+    "detected_revision":  "091fb3b61d44447543fca56874154fe1da80438b",
+    "imported_revision":  "091fb3b61d44447543fca56874154fe1da80438b",
+    "analysis_coverage_revision":  "091fb3b61d44447543fca56874154fe1da80438b",
+    "manifest_id":  "manifest-ca966700f1b0119cda7a813c09a6fb9e",
+    "config_digest":  "1a87bced0adc310e39d89c31cb7ac020f93b70db14651c957608db5b90bf4552",
+    "pending_analysis_count":  0,
+    "failed_unit_count":  0,
+    "pending_review_count":  14,
+    "notices":  [
+                    "Pending review count covers all stored candidates in this PoC database."
+                ]
+}
+===== 10. Source untouched by the worker since the demo commit =====
+HEAD before demo commit: b692ea36796005d44c0b8830aafc8d5138e65fe3| ; parent now: b692ea36796005d44c0b8830aafc8d5138e65fe3| ; worktree clean: True
+===== 11. Final state (left running: http://localhost:8000) =====
+NAME                IMAGE                COMMAND                  SERVICE   CREATED          STATUS                            PORTS
+iacd-poc-db-1       postgres:17          "docker-entrypoint.s..."   db        15 seconds ago   Up 12 seconds (healthy)           5432/tcp
+iacd-poc-web-1      iacd-runtime:local   "python -m task_runt..."   web       14 seconds ago   Up 6 seconds (health: starting)   127.0.0.1:8000->8000/tcp
+iacd-poc-worker-1   iacd-runtime:local   "python -m task_runt..."   worker    13 seconds ago   Up 5 seconds (health: starting)
+worker-1  | 2026-10-28 19:30:47,700 INFO task_runtime.worker: Worker worker-1 started: {'config_reference': 'project-develop', 'repo_id': 'decision-traceability-system', 'branch': 'develop', 'github_repo': None, 'max_diff_lines': 200, 'provider': 'scripted', 'synthetic': True, 'poll_interval_seconds': 10, 'worker_id': 'worker-1', 'database': 'postgresql+psycopg'}
+=== DONE ===

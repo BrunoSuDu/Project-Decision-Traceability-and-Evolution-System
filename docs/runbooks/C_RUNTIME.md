@@ -1,6 +1,6 @@
 # C runtime: Web/API + worker + PostgreSQL
 
-Owner: member C. Status 2026-10-28: implemented and verified as native processes against PostgreSQL 16.15. The Docker Compose file was validated (`docker compose config`), but its images were **not** built or run in the verification environment because Docker Hub was not reachable from there. See the [session](../memory/sessions/2026-10-28-c-runtime.md).
+Owner: member C. Status 2026-10-28: verified as native processes against PostgreSQL 16.15, and with `docker compose -f compose.poc.yaml up --build` on the requester's Windows PC (Docker Desktop 29.8.2): sync, detection, `docker compose kill worker` recovery, retry and `down`/`up` persistence ([Docker evidence](../validation/evidence/2026-10-28-c-docker-run.txt)). Not yet reproduced by another member; Ollama profile not run. See the [session](../memory/sessions/2026-10-28-c-runtime.md).
 
 ## What runs
 

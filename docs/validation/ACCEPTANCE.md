@@ -167,3 +167,18 @@ Environment: Linux, Python 3.13.18, SQLite and a disposable native PostgreSQL 16
 | AC-19 | Source HEAD, status and object count unchanged after runs; worker mounts the source read-only | — |
 
 No full PoC requirement is promoted to Passed by this checkpoint.
+
+### Member C Docker Compose run, 2026-10-28
+
+Requester's Windows PC, Docker Desktop (engine 29.8.2, Compose v5.5.1), `compose.poc.yaml` on `feat/c-worker-runtime` (3779329 plus the scripted-delay passthrough). Scripted provider, so candidates are synthetic. Source: a git-ignored local copy of this project's `origin/develop` (b692ea3, 16 commits), because A's `git-CI-tutorial-LAIA` was not accessible to this account. See the [Docker evidence](evidence/2026-10-28-c-docker-run.txt).
+
+| AC link | Observed in containers |
+| --- | --- |
+| AC-17 (partial) | `up --build` built `iacd-runtime:local`; `db` healthy, `web` on 127.0.0.1:8000, `worker` running |
+| AC-08 | Polling detected the source (13/13 units); unchanged branch created no task; a new commit created one task |
+| AC-13 | `docker compose kill worker` during a Running task -> on restart Failed ("Interrupted..."); sync returned `retry_required`; retry completed 14/14; attempt 1 error retained; 13 -> 14 candidates, no duplicates |
+| AC-11 | `down` + `up` with the named volume: tasks and candidates preserved |
+| NFR-04 | With the worker stopped, the Web/API kept serving stored candidates (run 1) |
+| AC-09 | Run 1 with a missing source: task Failed with "Branch 'main' was not found in the configured source." |
+
+Not run: Ollama profile, a teammate reproducing the start (AC-17 remains partial).

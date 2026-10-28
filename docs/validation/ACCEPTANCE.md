@@ -1,14 +1,53 @@
 # Acceptance plan and evidence
 
-Source: Requirements and Tech Selection sheets of the [engineering package](../PL2_Engineering_Package_v2.1.xlsx). Recorded 2026-10-23. This matrix includes limited extractor and B review component evidence. No full integrated PoC requirement is marked passed.
+Source: Requirements and Tech Selection sheets of the [engineering package](../PL2_Engineering_Package_v2.1.xlsx). Current summary reconciled 2026-10-28; the dated A and B checkpoints below retain their original environments, revisions and results. This matrix includes standalone A pipeline and B review component evidence. No full integrated PoC requirement is marked passed.
 
 ## Available component evidence
+
+The following checkpoints are historical observations, not reruns on the combined tree. Current reconciliation checks are recorded separately below.
 
 Command: python -B -X utf8 -m unittest discover -s tests -v.
 Environment: Windows, Python 3.10.11, Git 2.47.1.windows.2.
 Result: seven tests passed after fixing Unicode path parsing. See [tests](../../tests/test_extract_commits.py) and the [session](../memory/sessions/2026-10-23-collaboration-setup.md).
 
 Coverage: root/later commit metadata and changes; rename paths; Unicode paths; binary detection; diff truncation and skip markers; file-lifecycle observations; CLI JSON export outside a disposable source repository. This is partial acquisition evidence, not a pass for FR-01 or the full read-only integration boundary.
+
+### 2026-10-25: evidence and change-set builder (member A, assistant-run)
+
+Command: python3 -B -X utf8 -m unittest discover -s tests -v.
+Environment: Linux 6.18.56, Python 3.14.8, Git 2.56.0. Revision: uncommitted working tree on feat/a-evidence-analysis based on 8e3a933.
+Result: 18 passed: the original 7 extractor checks plus 11 builder checks. The builder checks cover reference parsing, explicit-reference grouping with a single-commit fallback, an inserted custom strategy, partition validation, binary/truncated/skipped availability, rename locators, deterministic identity and a CLI run. They also include an `input_digest` match against B's synthetic baseline vector.
+Limitation: shape conformance is checked by field sets and rules in the tests, not by B's pydantic models. This is partial AC-01/AC-02 component evidence, not a pass. See the [session](../memory/sessions/2026-10-25-a-evidence-units.md).
+
+### 2026-10-25: LLM analysis step with fake providers (member A, assistant-run)
+
+Same command and environment as above, uncommitted working tree on e475cb6. Result: 34 passed (16 new). The new checks cover a zero result, a documented reason quoting verbatim source text, an unknown reason for the add-then-delete binary case, an invented reason, unsupported quotes, broken or malformed output, citations outside the change set, no response or an empty response, provider errors, verification of quotes taken from diffs, a refused changed input, key stability, and the Ollama request shape through a fake transport. Limitation: no real model was called, so the semantic quality of the analysis is untested (AC-03 not run).
+
+### 2026-10-25: Part A in Docker (member A, assistant-run)
+
+Commands: `docker compose -f compose.analysis.yaml --profile test run --rm tests` -> 34 passed in python:3.12-slim with no GPU. Then `--profile nvidia up -d --wait ollama-nvidia`, `run --rm analyzer pull` and `run --rm analyzer run` on git-CI-tutorial-LAIA main @ 0c2d008 -> 15/15 change sets completed in 327 s, with the source unchanged afterwards. Environment: Arch Linux, Docker 29.9.0, Compose 5.6.0, ollama/ollama:0.40.3, qwen3.5:4b-q4_K_M, GTX 1650 Max-Q. Limitation: one run on one machine; cpu/amd profiles and Windows/macOS not run; analysis quality not evaluated (1 candidate from 15 units, see A-OF-07). See the [session](../memory/sessions/2026-10-25-a-docker.md).
+
+### 2026-10-25: ground-truth scorer (member A, assistant-run)
+
+Command: python3 -B -X utf8 -m unittest discover -s tests -v on the host (as above), working tree on 31a07a3. Result: 43 passed (9 new). They cover found/missed/wrong counts and ratios, a decision spread over two change sets (partial), duplicates, invented and missed reasons, failed units, ignored examples, refused ground truth and the CLI. Limitation: the scorer is an evaluation aid. There is no ground truth yet, so AC-03 has not been run. See the [session](../memory/sessions/2026-10-25-a-scoring.md).
+
+## Current A/B reconciliation verification
+
+Working tree: local `fix/reconcile-a-b-merge`, based on A merge `a0859f93a2706063c46f8bdb49617ca67308eb99` with develop `e761dbe3a2df7826cc64dc865ec8625b9280176a` as its second parent, 2026-10-28. Scope and actual check results are in the [reconciliation session](../memory/sessions/2026-10-28-ab-merge-reconciliation.md). Historical B database/browser/Docker checks and A's real Ollama run above remain evidence for their named revisions and environments.
+
+The merge exposed a concrete compatibility error: A could mark a proposal complete while citing binary/skipped/missing evidence, which B rejects as `unavailable_citation`. The corrected analyzer retains those evidence records but permits citations only to captured available/truncated text. Prompt/analyzer versions changed to `a-prompts-v1.1` / `a-analyser-0.2`, so the new rules do not reuse the earlier analysis key.
+
+Targeted command: `.venv/Scripts/python.exe -B -X utf8 -m unittest tests.test_a_b_contract tests.test_analyze_units.AnalysisWithFakeProvider tests.test_analyze_units.AnalysisIdentity -v`; 17 passed. The three new A-to-B checks use actual B Pydantic models, canonical keys and SQLite storage with synthetic documented/unknown/zero results. They preserve binary evidence while citing the original message, and check that approval plus same-key reimport retains the human edit, original proposal and raw output. They also check approved-only timeline/context and a changed key for the new configuration. A's additional standard-library check rejects unavailable candidate/reason citations before completion.
+
+| Final check on the reconciled working tree | Actual result |
+| --- | --- |
+| `.venv/Scripts/python.exe -B -X utf8 -m unittest discover -s tests -v` | 83 discovered in 14.201 s: 79 passed, four PostgreSQL-only checks skipped on SQLite |
+| `.venv/Scripts/python.exe -S -B -X utf8 -m unittest -v tests.test_extract_commits tests.test_build_units tests.test_analyze_units tests.test_score_analysis` | All 44 standard-library A/shared tests passed in 11.412 s; site packages disabled |
+| Compose test-service JSON and `nvidia`/`amd`/`cpu` configuration validation | Passed; A test service selects only the four standard-library modules above; no Docker daemon/container execution |
+
+The combined suite includes the final citation correction and all three A-to-B regressions. The pre-existing Starlette/httpx deprecation warning remains; expected fault-injection cases print storage-failure diagnostics while passing. Native PostgreSQL, browser and real-model checks were not rerun; their older successful checkpoints retain their original scope.
+
+This reconciliation does not call a real model or start the complete Web/worker/database system. Synthetic A-to-B contract checks establish only the exercised payload/storage behavior; they do not measure extraction quality or implement the missing worker and answer provider. No Docker container or GPU run is claimed for this checkpoint.
 
 ## Requirement-linked acceptance
 
@@ -73,9 +112,9 @@ Evidence: ignored `.local/iacd-b-verify-55e2ee369987/summary.json`, individual b
 
 | ID | Requirement | Planned check and expected evidence | Current status |
 | --- | --- | --- | --- |
-| AC-01 | FR-01 | Import commits/diffs, selected versioned documents and an optional supplied discussion export; retain content/revisions/URLs or IDs and report missing material | Partial helper coverage; full check not run |
-| AC-02 | FR-02 | Shared explicit PR/issue references form a change set; an unlinked commit forms its own; retain source membership without assuming one decision | Not run |
-| AC-03 | FR-03 | Formatting-only input yields zero candidates; documented reasons cite evidence; removing reason evidence yields Unknown | Not run |
+| AC-01 | FR-01 | Import commits/diffs, selected versioned documents and an optional supplied discussion export; retain content/revisions/URLs or IDs and report missing material | A Git evidence builder and real-source acquisition recorded; selected-document/discussion import and full check pending |
+| AC-02 | FR-02 | Shared explicit PR/issue references form a change set; an unlinked commit forms its own; retain source membership without assuming one decision | Component checks passed on synthetic fixtures (2026-10-25); demonstration repo has no explicit references; full check not run |
+| AC-03 | FR-03 | Formatting-only input yields zero candidates; documented reasons cite evidence; removing reason evidence yields Unknown | Scripted-provider guards passed; A real run completed with one candidate, but ground truth contains no real decisions and quality acceptance is not run |
 | AC-04 | FR-04 | Edit title/description/reason; approve one and reject another; only approved history appears in queries | B synthetic component passed; integrated check not run |
 | AC-05 | FR-05 | Inspect original evidence/proposal alongside later human edits, status and review time; human additions retain their origin | B synthetic component passed; integrated check not run |
 | AC-06 | FR-06 | Ask one question; cite exact approved record/source revisions and coverage; flag newer detected/imported work awaiting analysis/review | B interface/snapshot checks passed; real A/C check not run |
@@ -87,11 +126,11 @@ Evidence: ignored `.local/iacd-b-verify-55e2ee369987/summary.json`, individual b
 | AC-12 | NFR-02 | Repeat unchanged source/configuration; reuse completed analysis and retain unique counts and approved edits | B local unit reuse passed; task integration not run |
 | AC-13 | NFR-03 | Simulate failure and worker interruption; startup marks leftover Running tasks Failed with an interruption error; manual retry creates no duplicate decisions | B rollback/review-retry passed; worker recovery not run |
 | AC-14 | NFR-04 | Disable AI; browsing/review of stored material works; AI-dependent actions expose service unavailability | B browsing/review and unconnected/failing-answer service checks passed; real provider integration pending |
-| AC-15 | NFR-05 | Trace a candidate to repository, branch, analysed revision, analysis time and model/prompt configuration version | B synthetic metadata traced; real analysis not run |
+| AC-15 | NFR-05 | Trace a candidate to repository, branch, analysed revision, analysis time and model/prompt configuration version | A standalone payload records source/configuration/raw output; B synthetic metadata traced; actual A-to-B walkthrough pending |
 | AC-16 | NFR-06 | Run the same package under two supported configurations without source edits | Not run |
 | AC-17 | NFR-07 | Another member starts Web/API, one worker and database, then demonstrates import, review, timeline, chat and update detection | Not run |
-| AC-18 | C-01 | Record the selected small repository/branch and snapshot; import available branch history without adding arbitrary-scale/range requirements | Not run |
-| AC-19 | C-02 | Compare source files/refs before and after import/analysis/review; verify read-only source access and internal-only review changes | Full integration not run |
+| AC-18 | C-01 | Record the selected small repository/branch and snapshot; import available branch history without adding arbitrary-scale/range requirements | A proposed and used git-CI-tutorial-LAIA main at 0c2d00869f78d4291e921abaa418f81433635527; B/C scope confirmation and integrated use pending |
+| AC-19 | C-02 | Compare source files/refs before and after import/analysis/review; verify read-only source access and internal-only review changes | A standalone Docker session records read-only mount and unchanged source; full import/analysis/review integration not run |
 
 The timeline's source time and review time are not verified historical decision dates. A cited historical record does not establish the latest code or deployment state.
 
@@ -100,7 +139,7 @@ The timeline's source time and review time are not verified historical decision 
 | Stage | Evidence required | Current state |
 | --- | --- | --- |
 | Task PR into develop | Applicable extractor/application checks, source/doc consistency, another member's review | Policy documented; GitHub enforcement and CI not configured here |
-| Integrated PoC | End-to-end acceptance on a named source snapshot, recorded configuration and known limitations | Not implemented |
+| Integrated PoC | End-to-end acceptance on a named source snapshot, recorded configuration and known limitations | A and B components present; runtime connections, C worker and complete acceptance pending |
 | Release PR from develop to main | Reviewed source revision, passed applicable checks, documented release/startup and recovery procedure | Not established |
 | Authorized deployment | Exact deployed revision/artifact identity, healthy startup, restart/persistence evidence and recovery result | Not run |
 

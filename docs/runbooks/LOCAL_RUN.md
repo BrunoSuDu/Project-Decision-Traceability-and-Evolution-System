@@ -1,6 +1,6 @@
 # Local operation
 
-Status: extractor and B's review/history/timeline/questions/task interfaces are available in the working tree. Real A/C service wiring and full Web/worker/database PoC startup remain pending. Recorded 2026-10-23; see the [independent B completion session](../memory/sessions/2026-10-23-b-independent-completion.md) and [A/C integration guide](B_INTEGRATION.md).
+Status, 2026-10-28: A's standalone Git evidence/grouping/Ollama analysis/scoring tools and B's review/history/timeline/questions/task interfaces are present together. Their runtime wiring, A's approved-history answer provider, C's worker/polling/manifest services and full Web/worker/database PoC startup remain pending. The separate historical checks are in [acceptance](../validation/ACCEPTANCE.md); use the [A/C integration guide](B_INTEGRATION.md) for the remaining connections.
 
 ## B review demo without Docker
 
@@ -68,7 +68,9 @@ node --check review_app/static/app.js
 node --check review_app/static/workspace.js
 ~~~
 
-Observed: 43 discovered tests; 39 passed on SQLite and four PostgreSQL-specific cases skipped. The PostgreSQL runner executes all 43 without those skips, including cross-adapter backup recovery. Both browser scripts passed ten scenario groups each with no JavaScript errors. Their disposable servers/browsers shut down; screenshots remain ignored under `.local/`. Test adapters prove interface behavior, not real AI quality or worker operation. Starlette emits an httpx deprecation warning; tests pass with the pinned set, and `pip check` reports no broken requirements.
+Historical B-only checkpoint, 2026-10-23: 43 discovered tests; 39 passed on SQLite and four PostgreSQL-specific cases skipped. The PostgreSQL runner passed all 43 without those skips, including cross-adapter backup recovery. Both browser scripts passed ten scenario groups each with no JavaScript errors. These counts describe that B revision; full discovery on the combined A/B tree also includes A's builder, analyzer and scorer. Current results are recorded in [acceptance](../validation/ACCEPTANCE.md). Test adapters prove interface behavior, not real AI quality or worker operation. Starlette emitted an httpx deprecation warning; tests passed with the pinned set, and `pip check` reported no broken requirements.
+
+Current combined-tree check, 2026-10-28: full discovery ran 83 tests, with 79 passed and four PostgreSQL-only checks skipped on SQLite. This includes three synthetic A-to-B checks using actual B validation/storage. The A standard-library subset passed all 44 tests with Python's `-S` option; see [A's Docker runbook](A_ANALYSIS_DOCKER.md) for the explicit four-module command used by its isolated test service. Compose configuration was validated, but no container, browser, native PostgreSQL cluster or real model was rerun in this reconciliation. The existing Starlette/httpx deprecation warning remains.
 
 ## Disposable PostgreSQL verification without Docker
 
@@ -106,7 +108,7 @@ Prerequisites: Python 3.8+ and Git on PATH. No extra Python package is needed. F
 python -B -m unittest discover -s tests -p test_extract_commits.py -v
 ~~~
 
-The seven checks use disposable local repositories and fixture commits, with cleanup restricted to those temporary directories. They do not commit to the project. A restricted environment may require permission to create temporary .git metadata.
+The checks use disposable local repositories and fixture commits, with cleanup restricted to those temporary directories. They do not commit to the project. A restricted environment may require permission to create temporary .git metadata.
 
 For real input, use an existing local source repository and an existing output directory. Replace all example paths and the ref:
 
@@ -114,11 +116,41 @@ For real input, use an existing local source repository and an existing output d
 python -B pipeline/extract_commits.py /path/to/source-repository --branch main --output /path/to/results/commits.json
 ~~~
 
-This command writes a JSON result, so it is not a read-only task as a whole. Keep the output outside the analysed repository, preserve the source, and inspect the selected source/ref before running it. This example was not executed against a user's real repository during setup; CLI behavior was checked on synthetic fixtures.
+This command writes a JSON result, so it is not a read-only task as a whole. Keep the output outside the analysed repository, preserve the source, and inspect the selected source/ref before running it. The 2026-10-23 setup checked CLI behavior on synthetic fixtures; A's later real-source run is recorded below.
 
 The tool reads commits reachable from the ref, compares each commit with its first parent (root with the empty tree), and records file metadata/diffs. Added/deleted paths are observations; documented reasons and decision extraction require later processing.
 
-The [Dockerfile](../../pipeline/Dockerfile) was imported for future packaging checks. No image was built, published or run here. Container execution must mount the source read-only and send output to a separate writable location. Do not claim the Docker path verified until it is checked.
+Next, build evidence records and change sets from the export:
+
+~~~sh
+python -B pipeline/build_units.py /path/to/results/commits.json --repo-id <source-id> --output /path/to/results/units.json
+~~~
+
+Add `--github-repo owner/name` so that `owner/name#12` is treated as the same reference as `#12`. The builder reads only the export and writes one JSON file. On 2026-10-25 both commands were run against the demonstration repository `git-CI-tutorial-LAIA` (main, 0c2d008), with output written outside the project; see the [session](../memory/sessions/2026-10-25-a-evidence-units.md).
+
+The [Dockerfile](../../pipeline/Dockerfile) now packages the whole Part A pipeline. It is built and run through [compose.analysis.yaml](../../compose.analysis.yaml), with the source mounted read-only and output written to a separate folder. See the [Part A Docker runbook](A_ANALYSIS_DOCKER.md) for commands and verification status.
+
+## Standalone A analysis and evaluation
+
+With the exported units above and a reachable Ollama server, run:
+
+~~~sh
+python -B pipeline/analyze_units.py /path/to/results/units.json --model qwen3.5:4b-q4_K_M --output /path/to/results/analyses.json
+~~~
+
+Use `--ollama-url`, `--num-ctx`, `--seed` and `--timeout` for the provider configuration. `ANALYZER_MODEL` and `ANALYZER_OLLAMA_URL` supply the model/server defaults. Each unit either completes with an `analysis` payload or reports a specific failure; successful zero-candidate runs have `candidates: []`. The tool saves after every unit and returns a nonzero exit status if any unit failed. Its JSON file is not automatically stored in B or processed by a C worker.
+
+Current prompt/analyzer versions are `a-prompts-v1.1` / `a-analyser-0.2`. Only captured available/truncated text may support a candidate citation. For a binary-file change, an original commit message can supply the citation; the binary evidence record is retained with its limitation. Citing unavailable content fails the unit instead of passing an incompatible completed proposal to B. The version change produces a new analysis identity rather than reusing results from the earlier rules.
+
+A's [2026-10-25 session](../memory/sessions/2026-10-25-a-docker.md) reports 15/15 completed units and one candidate from the proposed `git-CI-tutorial-LAIA` main snapshot `0c2d00869f78d4291e921abaa418f81433635527`, in 327 seconds on Linux/NVIDIA with the earlier `a-prompts-v1` / `a-analyser-0.1`. That source has no explicit PR/issue references, so its units exercise the single-commit fallback. The real run has not been repeated after the compatibility correction; it demonstrates provider operation on one machine, not validated decision quality or the integrated review flow. Document/discussion import and approved-history answers are not implemented by these commands.
+
+For evaluation, a person must first fill in the real decisions and authorship fields in the [ground-truth template](../validation/ground_truth/git-CI-tutorial-LAIA.json). The shipped fictional example is ignored and supplies no real decisions. Then run:
+
+~~~sh
+python -B pipeline/score_analysis.py /path/to/results/analyses.json /path/to/completed-ground-truth.json --units /path/to/results/units.json
+~~~
+
+The scorer matches by shared commits, not semantic equivalence; inspect the printed matches before interpreting its counts. An empty template cannot establish recall, precision or reason quality. Quote checks establish that text exists, not that it explains the decision. Do not feed generated summaries, candidate output or these project records back in as original source evidence.
 
 ## Full PoC runbook to complete
 

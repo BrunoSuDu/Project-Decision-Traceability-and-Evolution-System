@@ -164,6 +164,17 @@ def file_lifecycles(commits):
     return events
 
 
+def export_document(repo, branch, commits, max_lines, skip_patterns):
+    """The JSON export, including the settings that shaped the captured diffs."""
+    return {"repo": str(repo), "branch": branch,
+            "head_revision": commits[-1]["sha"] if commits else None,
+            "settings": {"max_diff_lines": max_lines, "skip_diff_patterns": list(skip_patterns),
+                         "diff_base": "first_parent", "source_time": "author_date"},
+            "commit_count": len(commits),
+            "added_then_deleted": file_lifecycles(commits),
+            "commits": commits}
+
+
 def main():
     parser = argparse.ArgumentParser(description="Extract commit history for decision analysis.")
     parser.add_argument("repo", help="path to a local git repository (clone it first)")
@@ -175,12 +186,8 @@ def main():
 
     repo = Path(args.repo).resolve()
     commits = extract(repo, args.branch, args.max_diff_lines, DEFAULT_SKIP_DIFF)
-    lifecycles = file_lifecycles(commits)
-
-    output = {"repo": str(repo), "branch": args.branch,
-              "commit_count": len(commits),
-              "added_then_deleted": lifecycles,
-              "commits": commits}
+    output = export_document(repo, args.branch, commits, args.max_diff_lines, DEFAULT_SKIP_DIFF)
+    lifecycles = output["added_then_deleted"]
     Path(args.output).write_text(json.dumps(output, indent=2, ensure_ascii=False), encoding="utf-8")
 
     # Short human-readable summary

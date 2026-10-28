@@ -1,9 +1,8 @@
-# Pipeline image for the decision-traceability project.
-# Step 1 (extraction) only needs Python and git; later steps will add packages
-# through requirements.txt without changing the structure of this file.
+# Analysis pipeline image: extraction, change-set building and LLM analysis.
+# Built by compose.analysis.yaml; its "tests" service mounts ./tests at /app/tests.
 FROM python:3.12-slim
 
-# git is the only system dependency for now
+# git is the only system dependency
 RUN apt-get update \
     && apt-get install -y --no-install-recommends git \
     && rm -rf /var/lib/apt/lists/*
@@ -12,21 +11,23 @@ RUN apt-get update \
 # container user; without this, git refuses to read it ("dubious ownership").
 RUN git config --system --add safe.directory '*'
 
-# Run as a normal user, not root. UID 1000 matches the default user on most
-# Linux machines, so files written to the mounted /data folder stay yours.
-RUN useradd --create-home --uid 1000 pipeline
+# Compose runs the container as the host user's own uid/gid (HOST_UID/HOST_GID),
+# so files written to the mounted output folder stay theirs. Nothing in the image
+# depends on a home directory, so any uid works.
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 HOME=/tmp
 
 WORKDIR /app
 
 # Dependencies first, so Docker caches this layer when only the code changes
-COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+COPY requirements.txt pipeline/
+RUN pip install --no-cache-dir -r pipeline/requirements.txt
 
-COPY extract_commits.py .
+COPY *.py pipeline/
 
-USER pipeline
+# Unprivileged default when no uid is supplied; it owns nothing on the host.
+USER 10001:10001
 
 # /repo: the git repository to analyse (mounted read-only)
 # /data: where results are written (mounted from the host)
-ENTRYPOINT ["python", "extract_commits.py"]
-CMD ["/repo", "-o", "/data/commits.json"]
+ENTRYPOINT ["python", "/app/pipeline/run_analysis.py"]
+CMD ["run"]

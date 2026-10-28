@@ -2,8 +2,8 @@ git-CI-tutorial-LAIA/
 data/
 __pycache__/
 *.pyc
-.venv/
 .local/
+.venv/
 .env
 .env.*
 !.env.example

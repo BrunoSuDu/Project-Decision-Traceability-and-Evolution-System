@@ -1,5 +1,21 @@
 # B implementation handoff to A and C
 
+## Current integration status
+
+Reviewed 2026-10-29 against integrated `develop` at `8cde777`. The original handoff below describes B's 2026-10-23 checkpoint; its references to missing A/C adapters, unpublished work and next deliveries are historical, not the present runtime state.
+
+| Boundary | Present implementation / remaining work |
+| --- | --- |
+| A analysis into B | C calls A directly and stores validated `AnalysisInput` in B; real NVIDIA/Qwen execution completed 20/20 units with context 16384 on this project's named snapshot |
+| Shared identity | A emits `b-canonical-json-v1`; C computes the same key before calling the model |
+| C task/worker/coverage | Implemented with frozen manifests, fenced attempts, atomic per-unit storage, polling, recovery and manual retry; C runtime schema v1 is separate from B v2 |
+| Web composition and startup | `task_runtime.__main__.build_app()` injects real Tasks/coverage; `compose.poc.yaml` packages Web, worker and PostgreSQL |
+| Still unfinished | Real approved-history answering, selected document/discussion import, semantic quality evaluation/improvement, full-system backup and complete PoC acceptance |
+
+Use the [runtime guide](../runbooks/C_RUNTIME.md) for configuration/start/stop, the [integration guide](../runbooks/B_INTEGRATION.md) for current code boundaries, and [acceptance](../validation/ACCEPTANCE.md) for the different verification scopes. Retry must keep the original model/context; changed analysis settings need a new configuration reference. The live Inbox can include old configurations and merge-related duplicates.
+
+## Original 2026-10-23 handoff
+
 Recorded 2026-10-23, Europe/London; publication authorization added at the pre-commit checkpoint. Requester: role B confirmed; personal identity unconfirmed. Implemented by the assistant on `feat/b-review-flow`, based on `8e3a933`. The user has now authorized a Conventional Commit and push to the same-named origin branch; outcomes are pending in this snapshot and will be reported in chat, then backfilled at the next authorized write session. No PR, merge, deployment or message to another member has occurred. This is ready-to-share material, not evidence that A/C reviewed or received it. See the [publication session](../memory/sessions/2026-10-23-b-publication.md).
 
 A local archive at ignored `.local/b-handoff-2026-10-23.zip` records the earlier independent-B checkpoint, with a file-hash/base-revision manifest. It excludes Git metadata, real `.env`, dependencies and runtime data. Later Docker diagnosis/verification and `scripts/verify_review_docker.py` are in the current working tree and are not in that older snapshot. No archive was silently overwritten and no Git revision was published.

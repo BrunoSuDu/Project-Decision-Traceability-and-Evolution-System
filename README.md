@@ -6,11 +6,13 @@ The planned PoC reads one small repository and branch, groups explicitly related
 
 ## Current implementation
 
-The repository contains A's standalone Git evidence/grouping/AI pipeline and evaluation scorer, together with B's persistent review application. The initial extractor exports commit metadata, file changes, isolated diffs and added-then-deleted file observations; candidate decisions are proposed by the later analysis step, not by the extractor itself.
+Implementation baseline: `develop` at `8cde777` (PR #8), documentation reviewed 2026-10-29. A's Git evidence/grouping/Ollama pipeline, B's persistent review application and C's task service/worker are connected. The worker reads a configured local Git branch, freezes the required units, calls A and stores each successful result with its task progress in B's database. The extractor records changes; the analysis step proposes zero or more decisions.
 
 The B application stores analyses/evidence, preserves original proposals and human changes, and provides review, approved history/timeline, a cited-question interface and task/coverage interfaces. Schema migration and logical backup/restore are implemented. Its 2026-10-23 checks covered SQLite, native PostgreSQL 17.10, headless browsers and nine Docker Web/PostgreSQL 17.11 scenario groups; see [acceptance](docs/validation/ACCEPTANCE.md).
 
-A's 2026-10-25 session records a separate real Ollama run: 15 change sets completed in 327 seconds, producing one candidate. A's pipeline is not yet wired into B's review flow; A's approved-history answer provider and C's worker/polling/manifest services remain pending. Normal B startup reports the missing services. Start with the [A/C handoff](docs/planning/B_TO_AC_HANDOFF.md), [integration guide](docs/runbooks/B_INTEGRATION.md), [project state](docs/memory/PROJECT_STATE.md) and [open findings](docs/memory/OPEN_FINDINGS.md).
+The integrated entry point is `python -m task_runtime web`, packaged with a separate worker and PostgreSQL by [compose.poc.yaml](compose.poc.yaml). It connects real Tasks/coverage operations. The standalone `python -m review_app demo`/`serve` commands still run B without those integrations. Approved-history AI answering and selected discussion/document import remain unfinished; the Questions interface is not a connected real answer service.
+
+A real NVIDIA/Qwen run on 2026-10-28 analysed this repository's `develop` at `8cde777`: all 20 units completed with `num_ctx=16384`, producing 24 candidates stored in B. The earlier 8192-context task stopped after 6 units on `input_too_large`; its 6 candidates remain alongside the new results. This demonstrates analysis-to-storage execution, not candidate accuracy, a fully exercised real-data review/recovery workflow or full PoC acceptance. See [runtime operation and limits](docs/runbooks/C_RUNTIME.md), [integration contracts](docs/runbooks/B_INTEGRATION.md) and [acceptance boundaries](docs/validation/ACCEPTANCE.md). Memory/session files retain their dated checkpoints.
 
 At the 2026-10-23 setup checkpoint, four pipeline files were imported selectively from the locally stored origin/bosscat commit [0ae36f7](https://github.com/BrunoSuDu/Project-Decision-Traceability-and-Evolution-System/commit/0ae36f7b4b6acffb064bb2ed67eae62f00a35a4b), with the requesting user's permission. That source branch was not merged and its team ownership was unconfirmed. Local adaptations fix Unicode file paths and describe file lifecycles without inferring decisions; see the [session record](docs/memory/sessions/2026-10-23-collaboration-setup.md). The later A pipeline contribution has its own attributed [session](docs/memory/sessions/2026-10-25-a-evidence-units.md).
 
@@ -24,11 +26,11 @@ At the 2026-10-23 setup checkpoint, four pipeline files were imported selectivel
 | [Proposed worker decision](docs/decisions/ADR-0001-web-worker-separation.md) | An attributed proposed explanation of the existing runtime plan |
 | [Decision template](docs/decisions/TEMPLATE.md) | Requirements, alternatives, rationale and verification |
 | [Memory rules](docs/MEMORY_RULES.md) | Session recording, provenance and handoff |
-| [Current state](docs/memory/PROJECT_STATE.md) | Dated implementation and Git observations |
-| [Open findings](docs/memory/OPEN_FINDINGS.md) | Gaps, limitations and next validation |
+| [Recorded project state](docs/memory/PROJECT_STATE.md) | Preserved dated handoff checkpoints; use Current implementation above for the maintained runtime summary |
+| [Recorded findings](docs/memory/OPEN_FINDINGS.md) | Dated findings; current operation and remaining limits are maintained in the C runtime guide |
 | [Session template](docs/memory/sessions/TEMPLATE.md) | Concise records of authorized work |
 | [Acceptance plan](docs/validation/ACCEPTANCE.md) | Requirement-linked checks and observed results |
-| [Local operation](docs/runbooks/LOCAL_RUN.md) | Available extractor operation and future PoC runbook requirements |
+| [Local operation](docs/runbooks/LOCAL_RUN.md) | Integrated startup, standalone B/A operation, checks and B-only backup scope |
 | [A analysis in Docker](docs/runbooks/A_ANALYSIS_DOCKER.md) | Standalone pipeline, Ollama profiles, source/output configuration and measured-run limits |
 | [Three-member work plan (Portuguese)](docs/planning/PLANO_TRABALHO_EQUIPA_PT.md) | Detailed A/B/C responsibilities, work packages, interfaces, milestones and acceptance |
 | [B design outline](docs/planning/B_DESIGN_OUTLINE.md) | Proposed B deliverables, dependency gates, acceptance scenarios and open decisions |
@@ -39,7 +41,44 @@ At the 2026-10-23 setup checkpoint, four pipeline files were imported selectivel
 
 The existing engineering workbook remains unchanged. Its Architecture sheet still has pending drawing links; the Markdown views are drafts for review before updating that register.
 
-## Try the review application
+## Run A+B+C with a real model
+
+Use an existing checkout containing the integrated runtime and a local `develop` branch. This checkout can also be the analysed source; no second program or source clone is required. This self-analysis example includes committed project/test records, which can produce maintenance-noise candidates; it is an execution example without an authored quality baseline. Run from its root with Docker Engine/Desktop and Compose available. The following profile requires Docker NVIDIA GPU access; CPU operation is described in the [runtime guide](docs/runbooks/C_RUNTIME.md).
+
+Configure once:
+
+~~~powershell
+if (!(Test-Path .env)) { Copy-Item .env.example .env }
+notepad .env
+~~~
+
+Replace the password placeholder with a random hexadecimal value; PowerShell can generate one with `[guid]::NewGuid().ToString('N')`. Keep an existing database's password. The example selects this repository (`SOURCE_REPO=.`), `develop`, real Ollama/Qwen, context 16384 and a 60-second polling interval. Compose loads `.env` on subsequent runs; existing shell environment variables take precedence. Keep credentials outside Git.
+
+First startup, or after a runtime code update:
+
+~~~powershell
+docker compose -f compose.poc.yaml --profile nvidia build web
+docker compose -f compose.poc.yaml --profile nvidia up -d --wait --no-build ollama-nvidia
+docker compose -f compose.poc.yaml --profile nvidia exec ollama-nvidia ollama pull qwen3.5:4b-q4_K_M
+docker compose -f compose.poc.yaml --profile nvidia up -d --wait --no-build
+~~~
+
+`web` and `worker` share the built image. Building it once avoids concurrent exports to the same image tag. The model pull reuses the existing model cache. Run only one Ollama instance using that cache/GPU at a time; stop a previous standalone A Ollama service before switching to this stack.
+
+Open [http://127.0.0.1:8000](http://127.0.0.1:8000), then **Tasks**. With polling enabled the worker checks on startup, so work can appear before **Sync configured source** is clicked. **Refresh tasks** reads progress. Any candidates from completed units appear in **Review**; a successful unit can also yield none. Only human-approved records enter **History** and **Timeline**.
+
+Before approval, check that cited text supports the actual claim and reason, preserves proposed/open status, and identifies a decision rather than routine record maintenance. Quote existence alone does not prove those semantics. Older configurations and merge commits can produce repeated proposals requiring explicit review.
+
+Routine shutdown and resume preserve the containers, database, models and their existing configuration:
+
+~~~powershell
+docker compose -f compose.poc.yaml --profile nvidia stop
+docker compose -f compose.poc.yaml --profile nvidia start
+~~~
+
+`start` resumes existing containers. To apply edited configuration or rebuilt code, use `up -d --wait --no-build` instead. Polling reads the local branch and does not fetch GitHub; pull source updates deliberately. Full configuration, model/context changes, failures and persistence are in the [runtime guide](docs/runbooks/C_RUNTIME.md).
+
+## Try B alone with synthetic data
 
 Requires Python 3.10+. From this repository root in PowerShell:
 
@@ -81,7 +120,7 @@ python -B pipeline/analyze_units.py /path/to/results/units.json --model qwen3.5:
 
 Analysis runs in small steps: per file, then per commit, then per change set. A documented reason must include a quote found in cited source text; otherwise the unit fails, and failures are never reported as empty results. This checks text presence, not whether the quote supports the proposed interpretation. Scripted-provider checks cover these guards; A's [Docker session](docs/memory/sessions/2026-10-25-a-docker.md) records the separate real run. The analysis result file contains completed or failed unit records; a completed record's `analysis` payload follows B's proposed `AnalysisInput` contract. Running this command does not import it into B's database.
 
-The reconciled analyzer uses `a-prompts-v1.1` / `a-analyser-0.2`: candidate citations must point to captured available/truncated text, while binary/skipped/missing source records remain preserved. Synthetic A-to-B checks exercise actual B validation/storage, including reuse after a human review. A's measured real run used the earlier `a-prompts-v1` / `a-analyser-0.1`; it has not been repeated with this correction.
+The reconciled analyzer uses `a-prompts-v1.1` / `a-analyser-0.2`: candidate citations must point to captured available/truncated text, while binary/skipped/missing source records remain preserved. Synthetic A-to-B checks exercise actual B validation/storage, including reuse after a human review. A's 2026-10-25 measured standalone run used the earlier versions; the later integrated run above exercised the corrected versions on a different source. The historical resource figures below are not measurements of that later run.
 
 To check a run against decisions a person listed by hand, fill in a ground-truth file such as the [demonstration template](docs/validation/ground_truth/git-CI-tutorial-LAIA.json) and score it. The shipped template contains only an ignored fictional example; it is not a completed quality baseline:
 
@@ -99,7 +138,7 @@ Merge commits are compared with their first parent. The file-lifecycle heuristic
 python -B -m unittest discover -s tests -p test_extract_commits.py -v
 ~~~
 
-These seven extractor checks use isolated temporary Git repositories with synthetic commits and do not commit to this project. On 2026-10-28 the combined A/B suite discovered 83 checks: 79 passed and four PostgreSQL-specific cases were skipped on SQLite. The separate A standard-library subset passed all 44 checks. Use the installed development environment for full discovery; current commands and the separate historical A/B checkpoints are recorded in [acceptance](docs/validation/ACCEPTANCE.md).
+These seven extractor checks use isolated temporary Git repositories with synthetic commits and do not commit to this project. The A/B reconciliation checkpoint discovered 83 checks: 79 passed and four PostgreSQL-specific cases were skipped on SQLite; A's standard-library subset passed all 44. C's later recorded checkpoint includes 95 tests (95 passed on PostgreSQL; 91 passed/four skipped on SQLite). These are historical results, not a fresh test run during this documentation update. Use the installed development environment for full discovery; commands and revision boundaries are in [acceptance](docs/validation/ACCEPTANCE.md).
 
 ~~~powershell
 .\.venv\Scripts\python.exe -B -X utf8 -m unittest discover -s tests -v
@@ -111,7 +150,7 @@ The browser check uses an installed Chrome/Edge browser headlessly, a disposable
 
 The workspace browser check additionally verifies timeline/questions/tasks using explicitly synthetic A/C adapters and checks normal unconnected behavior. Actual PostgreSQL checks without Docker are documented in the [runbook](docs/runbooks/LOCAL_RUN.md). Dependency versions are constrained by `constraints.txt`; the verified environment is Windows/Python 3.10.11, not a claim of cross-platform packaging verification.
 
-The review-only [Compose harness](compose.review.yaml) was built and run on 2026-10-23 against the user's manually started Docker engine. To reproduce its isolated checks, run `.venv/Scripts/python.exe -u -B -X utf8 scripts/verify_review_docker.py`; it requires running Docker, Compose 2.24.4+ and installed Chrome/Edge. It removes only its disposable project resources and leaves Desktop running. A's separate pipeline image and NVIDIA/Ollama run have their own 2026-10-25 evidence below. Complete Web/worker/database operation remains unverified; no image publication is claimed. See the [runbook](docs/runbooks/LOCAL_RUN.md).
+The review-only [Compose harness](compose.review.yaml) was built and run on 2026-10-23 against the user's manually started Docker engine. To reproduce its isolated checks, run `.venv/Scripts/python.exe -u -B -X utf8 scripts/verify_review_docker.py`; it requires running Docker, Compose 2.24.4+ and installed Chrome/Edge. It removes only its disposable project resources and leaves Desktop running. C's recorded scripted-runtime checks and the later real-model analysis-to-storage run have different scopes; real answering, complete-system backup/recovery and overall PoC acceptance remain open. No image publication is claimed. See the [runbook](docs/runbooks/LOCAL_RUN.md).
 
 ## Run Part A in Docker
 
@@ -131,7 +170,7 @@ Measured once, on 2026-10-25, on member A's laptop. These are observations from 
 | Time | 327 s in total: first change set 123 s (includes loading the model), the other 14 took 7-21 s each |
 | Disk | Ollama image 9.4 GB unpacked (3.8 GB download), model volume 3.3 GB, analyzer image 0.3 GB |
 
-The `amd` profile is provided but unverified. The `cpu` profile and Windows/macOS hosts have not been measured. Add a row when someone measures another setup.
+The `amd` profile is provided but unverified. The later integrated NVIDIA run used Windows with an RTX 3070 Ti Laptop GPU (8 GiB) and context 16384; no comparable peak-resource measurements were captured. CPU/macOS performance and a portable minimum-memory requirement are not established by these observations.
 
 ## Working together
 

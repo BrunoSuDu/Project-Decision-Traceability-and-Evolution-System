@@ -1,6 +1,21 @@
 # Local operation
 
-Status, 2026-10-28: A's standalone Git evidence/grouping/Ollama analysis/scoring tools and B's review/history/timeline/questions/task interfaces are present together. Their runtime wiring, A's approved-history answer provider, C's worker/polling/manifest services and full Web/worker/database PoC startup remain pending. The separate historical checks are in [acceptance](../validation/ACCEPTANCE.md); use the [A/C integration guide](B_INTEGRATION.md) for the remaining connections.
+Status, 2026-10-29, implementation baseline `8cde777`: C's task service/worker connects A's Git evidence/grouping/Ollama analysis to B's review storage. Web, worker and PostgreSQL run through `compose.poc.yaml`; the real NVIDIA/Qwen run completed 20/20 units with context 16384. Approved-history answering, selected discussion/document import, complete-system backup/recovery and full PoC acceptance remain unfinished. Historical checks retain their separate scopes in [acceptance](../validation/ACCEPTANCE.md).
+
+## Integrated A+B+C application
+
+Start with the [runtime guide](C_RUNTIME.md) or the root [quick start](../../README.md#run-abc-with-a-real-model). Configure the ignored `.env` once, build the shared application image with `build web`, pull the selected model before starting the worker, then use `up -d --wait --no-build` with the selected Ollama profile. The same program checkout can be the read-only source (`SOURCE_REPO=.`); the worker reads committed history from `SOURCE_BRANCH=develop`.
+
+The integrated entry point is `python -m task_runtime web`, not the standalone B `demo`/`serve` commands below. Tasks/coverage are connected; real Questions answering is not. Polling checks the local branch on startup and at the configured interval without fetching GitHub. Review candidates against their sources before approval; a completed task is execution coverage, not proof of content quality.
+
+For existing NVIDIA containers, ordinary stop/resume is:
+
+~~~powershell
+docker compose -f compose.poc.yaml --profile nvidia stop
+docker compose -f compose.poc.yaml --profile nvidia start
+~~~
+
+This preserves database/model volumes and the containers' environment. Apply edited `.env` values with `up`, and rebuild `web` before `up --no-build` after runtime code changes. The [runtime guide](C_RUNTIME.md#context-changes-after-a-failure) explains why a changed model/context needs a new configuration reference rather than Retry on the old failed manifest.
 
 ## B review demo without Docker
 
@@ -54,11 +69,11 @@ For an existing PostgreSQL service, set `DATABASE_URL` to a `postgresql+psycopg:
 
 ## B API, storage and checks
 
-Current API includes workspace, candidates/detail/reviews/evidence, approved history, timeline, questions, tasks/detail/attempts/sync/retry and coverage; prefixes are `/api/v1`. The machine-readable request contracts are in [contracts](../contracts/README.md); `/openapi.json` serves the current route specification, and `/docs` redirects to that offline JSON reference. History/timeline always apply the approved filter. Candidate/timeline pages use bounded opaque cursors; review events use `before_version` and ten-event pages. Tasks require C's injected service; see the [integration guide](B_INTEGRATION.md).
+Current API includes workspace, candidates/detail/reviews/evidence, approved history, timeline, questions, tasks/detail/attempts/sync/retry and coverage; prefixes are `/api/v1`. The machine-readable request contracts are in [contracts](../contracts/README.md); `/openapi.json` serves the current route specification, and `/docs` redirects to that offline JSON reference. History/timeline always apply the approved filter. Candidate/timeline pages use bounded opaque cursors; review events use `before_version` and ten-event pages. C's integrated entry point injects the real task/coverage service; standalone B does not. See the [integration guide](B_INTEGRATION.md).
 
-`Store.store_analysis(AnalysisInput)` commits one immutable unit result atomically, including zero candidates, and verifies completed-key identity before reuse. `store_analysis(data, session=session)` flushes within C's caller-owned active transaction without committing; C must validate attempt/fence/manifest and update completion/coverage in that same transaction. Error handling must roll back the whole transaction. Real task claim/manifest/fencing remain C integration work. There is no public arbitrary-source import endpoint.
+`Store.store_analysis(AnalysisInput)` commits one immutable unit result atomically, including zero candidates, and verifies completed-key identity before reuse. `store_analysis(data, session=session)` flushes within C's caller-owned active transaction without committing. C's `Worker._complete_unit()` rechecks ownership/fencing, stores or reuses the result and updates unit/task progress in that transaction; errors roll it back. Task completion requires every frozen unit. There is no public arbitrary-source import endpoint or shipped `import-analyses` CLI; the integrated worker calls A directly rather than importing standalone JSON exports.
 
-Schema version 2 adds query indexes through a transactional v1 -> v2 migration. Existing evidence, originals, approvals and mutation receipts survive the verified upgrade; unknown versions, unversioned retained tables and missing tables fail explicitly. Coordinate C's future task tables through a new migration rather than silently extending/stamping v2.
+Schema version 2 adds query indexes through a transactional v1 -> v2 migration. Existing evidence, originals, approvals and mutation receipts survive the verified upgrade; unknown versions, unversioned retained tables and missing tables fail explicitly. C initializes its own task tables through `task_runtime/schema.py` with separate `runtime_schema_version=1`; it does not redefine B's schema v2 as a full-system backup format.
 
 ~~~powershell
 .\.venv\Scripts\python.exe -B -X utf8 -m unittest discover -s tests -v
@@ -70,7 +85,7 @@ node --check review_app/static/workspace.js
 
 Historical B-only checkpoint, 2026-10-23: 43 discovered tests; 39 passed on SQLite and four PostgreSQL-specific cases skipped. The PostgreSQL runner passed all 43 without those skips, including cross-adapter backup recovery. Both browser scripts passed ten scenario groups each with no JavaScript errors. These counts describe that B revision; full discovery on the combined A/B tree also includes A's builder, analyzer and scorer. Current results are recorded in [acceptance](../validation/ACCEPTANCE.md). Test adapters prove interface behavior, not real AI quality or worker operation. Starlette emitted an httpx deprecation warning; tests passed with the pinned set, and `pip check` reported no broken requirements.
 
-Current combined-tree check, 2026-10-28: full discovery ran 83 tests, with 79 passed and four PostgreSQL-only checks skipped on SQLite. This includes three synthetic A-to-B checks using actual B validation/storage. The A standard-library subset passed all 44 tests with Python's `-S` option; see [A's Docker runbook](A_ANALYSIS_DOCKER.md) for the explicit four-module command used by its isolated test service. Compose configuration was validated, but no container, browser, native PostgreSQL cluster or real model was rerun in this reconciliation. The existing Starlette/httpx deprecation warning remains.
+A/B reconciliation checkpoint, 2026-10-28: full discovery ran 83 tests, with 79 passed and four PostgreSQL-only checks skipped on SQLite. This includes three synthetic A-to-B checks using actual B validation/storage. The A standard-library subset passed all 44 tests with Python's `-S` option; see [A's Docker runbook](A_ANALYSIS_DOCKER.md) for its explicit four-module command. No container, browser, native PostgreSQL cluster or real model was rerun in that reconciliation. C's later recorded checkpoint adds 12 tests: 95 passed on PostgreSQL; 91 passed/four skipped on SQLite. These are dated observations, not a fresh suite run during the documentation update. The existing Starlette/httpx deprecation warning remains.
 
 ## Disposable PostgreSQL verification without Docker
 
@@ -98,7 +113,7 @@ For restoration, configure `DATABASE_URL` outside Git to a **new empty** target 
 .\.venv\Scripts\python.exe -B -X utf8 -m review_app restore --input .local/review-backup.json
 ~~~
 
-Omit `--local-demo` for backup of the configured database. Restoration requires matching schema v2, a valid archive checksum and an empty target; it never clears existing records. Validation/inserts roll back together. Verified checks preserve original evidence/proposals, current reviews, receipts and completed empty runs; changed evidence content/history fails. The 64 MiB logical restore limit is explicit. The checksum detects accidental changes, not an authenticated signature: use trusted backups. Archives contain captured sources and reviewer information, so keep them outside Git/source ingestion. Current archives cover B's present tables; C task tables and operational configuration require an expanded full-system procedure after integration.
+Omit `--local-demo` for backup of the configured database. Restoration requires matching schema v2, a valid archive checksum and an empty target; it never clears existing records. Validation/inserts roll back together. Verified checks preserve original evidence/proposals, current reviews, receipts and completed empty runs; changed evidence content/history fails. The 64 MiB logical restore limit is explicit. The checksum detects accidental changes, not an authenticated signature: use trusted backups. Archives contain captured sources and reviewer information, so keep them outside Git/source ingestion. These archives cover B's tables only; the now-integrated C task tables and operational configuration still require an expanded, verified full-system procedure.
 
 ## Available extractor
 
@@ -142,7 +157,7 @@ Use `--ollama-url`, `--num-ctx`, `--seed` and `--timeout` for the provider confi
 
 Current prompt/analyzer versions are `a-prompts-v1.1` / `a-analyser-0.2`. Only captured available/truncated text may support a candidate citation. For a binary-file change, an original commit message can supply the citation; the binary evidence record is retained with its limitation. Citing unavailable content fails the unit instead of passing an incompatible completed proposal to B. The version change produces a new analysis identity rather than reusing results from the earlier rules.
 
-A's [2026-10-25 session](../memory/sessions/2026-10-25-a-docker.md) reports 15/15 completed units and one candidate from the proposed `git-CI-tutorial-LAIA` main snapshot `0c2d00869f78d4291e921abaa418f81433635527`, in 327 seconds on Linux/NVIDIA with the earlier `a-prompts-v1` / `a-analyser-0.1`. That source has no explicit PR/issue references, so its units exercise the single-commit fallback. The real run has not been repeated after the compatibility correction; it demonstrates provider operation on one machine, not validated decision quality or the integrated review flow. Document/discussion import and approved-history answers are not implemented by these commands.
+A's [2026-10-25 session](../memory/sessions/2026-10-25-a-docker.md) reports 15/15 completed units and one candidate from the proposed `git-CI-tutorial-LAIA` main snapshot `0c2d00869f78d4291e921abaa418f81433635527`, in 327 seconds on Linux/NVIDIA with the earlier `a-prompts-v1` / `a-analyser-0.1`. That source has no explicit PR/issue references, so its units exercise the single-commit fallback. The later integrated `8cde777` run exercised the corrected analyzer on this project's own history with context 16384; it does not repeat the earlier source/hardware benchmark. Candidate semantics still require review. Document/discussion import and approved-history answers are not implemented by these commands.
 
 For evaluation, a person must first fill in the real decisions and authorship fields in the [ground-truth template](../validation/ground_truth/git-CI-tutorial-LAIA.json). The shipped fictional example is ignored and supplies no real decisions. Then run:
 
@@ -152,20 +167,8 @@ python -B pipeline/score_analysis.py /path/to/results/analyses.json /path/to/com
 
 The scorer matches by shared commits, not semantic equivalence; inspect the printed matches before interpreting its counts. An empty template cannot establish recall, precision or reason quality. Quote checks establish that text exists, not that it explains the decision. Do not feed generated summaries, candidate output or these project records back in as original source evidence.
 
-## Full PoC runbook to complete
+## Remaining full PoC acceptance
 
-The current [architecture](../architecture/ARCHITECTURE.md) calls for Web/API, one worker and an independent database on one host. There is no full application start command yet.
+The [runtime guide](C_RUNTIME.md) now supplies configuration, startup, health inspection, stop/resume and failure handling for Web/API, one worker and PostgreSQL. The real-model run establishes acquisition/analysis/storage execution on one named source snapshot.
 
-Before declaring NFR-07 satisfied, add and actually verify:
-
-1. Supported runtime/dependency versions and package/artifact identity.
-2. Configuration for the demonstration repository/branch, polling interval, AI service and database; an example with placeholders and no secrets.
-3. Persistent data locations and startup order/health conditions for the three runtime parts.
-4. Actual start, health inspection, controlled stop and restart commands.
-5. Initial import, candidate review, timeline, cited question and update detection walkthrough.
-6. Failure diagnosis and retry; worker startup recovery for leftover Running tasks.
-7. AI-unavailable browsing/review and database persistence across runtime restarts.
-8. Backup/restore and release-recovery procedures appropriate to the chosen implementation.
-9. Reproduction by another member, with actual version/configuration and observed results.
-
-Use the [acceptance plan](../validation/ACCEPTANCE.md) to attach evidence. Do not substitute the separate course LAB application for this project's implementation.
+Still verify the complete real-data review/history/timeline and cited-answer workflow, semantic quality against authored expectations, changed-source detection/reuse after review, interruption/retry under unchanged configuration, complete-schema backup/restore, and reproducible startup from the maintained instructions. Existing synthetic/native/Docker observations cover only their recorded scenarios; a successful analysis task does not promote all PoC requirements to Passed. Use the [acceptance plan](../validation/ACCEPTANCE.md) to preserve those boundaries. The separate course LAB application is not this implementation.

@@ -7,10 +7,12 @@
 - Proposed rationale: assistant-authored explanation for team review.
 - Requester identity: unconfirmed.
 - Original architecture decision date/author: Unknown from the available package.
-- Implementation: planned; neither Web/API nor worker/database is implemented by this setup.
-- Verification: planned; extractor checks do not validate runtime separation.
+- At the recorded 2026-10-23 setup: implementation was planned; that setup did not implement Web/API or worker/database.
+- At that setup: runtime verification was planned; extractor checks did not validate separation.
 
 Source: the [engineering package](../PL2_Engineering_Package_v2.1.xlsx), Architecture row VIEW-DEP, Responsibilities R-07/R-08/R-11 and Tech Selection TN-06/TN-08. The workbook already describes Web/API, one worker and an independent database on one host. This record proposes an explanation of that structure; it does not assert a recovered historical rationale.
+
+Current implementation mapping, 2026-10-29: integrated `develop` at `8cde777` implements separate Web/worker processes with PostgreSQL and C's task service. The real-model run exercised analysis-to-storage; complete acceptance remains separate. [ADR-0003](ADR-0003-c-task-execution.md), the [runtime guide](../runbooks/C_RUNTIME.md) and [acceptance plan](../validation/ACCEPTANCE.md) describe the later implementation/verification scopes. This does not change this ADR's Proposed status or establish its original author/date.
 
 ## Context and traceability
 
@@ -49,4 +51,4 @@ Use AC-08, AC-09 and AC-11 through AC-17 in the [acceptance plan](../validation/
 4. Disable AI; verify saved evidence remains viewable.
 5. Ask another member to start all three parts from documented configuration.
 
-None of these runtime checks has run. Acceptance requires a recorded team review; authorization to write this document is not that review.
+None of these runtime checks had run at the original setup checkpoint. Later component/scripted checks and real analysis execution are distinguished in the linked acceptance plan. Formal architecture acceptance still requires team review; implementation or authorization to edit documentation is not that acceptance.

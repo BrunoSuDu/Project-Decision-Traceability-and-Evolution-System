@@ -1,6 +1,8 @@
 # Concrete B contract material
 
-These files are generated from the current B code. They are concrete implementation proposals, not evidence of A/C agreement or real analysis.
+These files are generated from the current B code. A's pipeline and C's integrated worker now use the typed analysis boundary and `b-canonical-json-v1` identity; C implements the task/coverage ports. Technical use does not establish formal team acceptance of every proposed contract choice. The fixtures below remain synthetic; real approved-history answering is not connected.
+
+Implementation baseline `8cde777`, reviewed 2026-10-29: payload contract `0.1`, B database schema `2`, C runtime schema `1`. The integrated entry point is `python -m task_runtime web`; standalone B creates no task/answer integrations. See [runtime operation](../runbooks/C_RUNTIME.md) for actual startup and retry/configuration limits.
 
 | File | Use |
 | --- | --- |

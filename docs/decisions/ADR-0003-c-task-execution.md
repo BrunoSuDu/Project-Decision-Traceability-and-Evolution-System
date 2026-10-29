@@ -4,10 +4,12 @@
 
 - Record status: Proposed by member C; team acceptance pending.
 - Implementation: `task_runtime/` package, `runtime.Dockerfile`, `compose.poc.yaml` (working tree based on develop, 2026-10-28).
-- Verification: 12 C tests on SQLite and PostgreSQL 16.15; full suite 95/95 on PostgreSQL; native end-to-end run with Web + worker + PostgreSQL including `kill -9` recovery. Docker images not built (registry unreachable in that environment).
+- Initial native verification: 12 C tests on SQLite and PostgreSQL 16.15; full suite 95/95 on PostgreSQL; native end-to-end run with Web + worker + PostgreSQL including `kill -9` recovery. Docker images were not built in that environment because the registry was unreachable.
 - Recorded at: 2026-10-28, Europe/Lisbon.
 - Proposed by: requester in role C, with an AI assistant implementing. Accepted by: Pending.
 - Builds on: [ADR-0001](ADR-0001-web-worker-separation.md) (Web/worker separation, still Proposed) and B's ports in `review_app/integrations.py`.
+
+Current implementation mapping, 2026-10-29: C's runtime is integrated at `8cde777`. The later [scripted Docker checkpoint](../validation/evidence/2026-10-28-c-docker-run.txt) and the subsequent real NVIDIA/Qwen 20-unit analysis-to-storage run extend the original native verification. Their different source/configuration scopes are in the [runtime guide](../runbooks/C_RUNTIME.md) and [acceptance plan](../validation/ACCEPTANCE.md). Execution does not change this record's Proposed status or establish team acceptance.
 
 ## Context and traceability
 
@@ -36,6 +38,8 @@ AI analysis of a change set takes seconds to minutes and can fail. Reviewers mus
 ## Consequences and revisit conditions
 
 Throughput is one unit at a time. Revisit if the demo needs parallel analysis, multiple hosts or many repositories (FR-10 is Not Now). A heartbeat-based lease would allow automatic takeover without a restart.
+
+Retry currently freezes the old manifest/keys but uses the running worker's provider. Keep analysis settings unchanged for retries; use a new configuration reference after changing context/model. Full-system backup must include C's separate runtime tables; B's existing archive does not. Polling reads a local branch and does not fetch GitHub. These implementation limits remain open rather than being silently treated as completed design guarantees.
 
 ## Validation
 

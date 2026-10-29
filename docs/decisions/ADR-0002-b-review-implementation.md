@@ -3,18 +3,20 @@
 ## Record and provenance
 
 - Record status: Proposed for team integration; the requester approved proceeding with B's first usable flow. No A/C approval is claimed.
-- Implementation: present in the local `feat/b-review-flow` working tree based on `8e3a933`; no new commit/published release. Local Docker verification is recorded below.
-- Verification: initial 21-check SQLite checkpoint retained; later 43-test checkpoint passed on native PostgreSQL 17.10 (39 passed/four skips on SQLite), plus 20 browser groups. Actual Docker Web/PostgreSQL 17.11 also passed nine build/runtime/browser/recovery/persistence groups with Linux Python 3.12.15. Full A/C runtime integration remains unverified.
+- Original implementation checkpoint: local `feat/b-review-flow` working tree based on `8e3a933`, before publication; local Docker verification is recorded below.
+- B checkpoint verification: initial 21-check SQLite checkpoint retained; later 43-test checkpoint passed on native PostgreSQL 17.10 (39 passed/four skips on SQLite), plus 20 browser groups. Actual Docker Web/PostgreSQL 17.11 also passed nine build/runtime/browser/recovery/persistence groups with Linux Python 3.12.15. Those component checks did not exercise real A/C integration.
 - Recorded: 2026-10-23, Europe/London. This is a current implementation choice, not recovered historical rationale.
 - Proposed/implemented by: assistant. Requester: role B confirmed, identifying name unconfirmed.
 - Authorization: requester approved the detailed design and then said "可以，通过，继续" after the first-flow execution order was explained.
 - Sources: [B outline](../planning/B_DESIGN_OUTLINE.md), [contract](../architecture/B_DATA_AND_API_CONTRACT.md), unchanged [engineering package](../PL2_Engineering_Package_v2.1.xlsx), existing Python extractor and [implementation session](../memory/sessions/2026-10-23-b-review-implementation.md).
 
+Current implementation mapping, 2026-10-29: B is integrated in `develop` at `8cde777`; C injects the real task/coverage service and stores A's real analysis results through B. The later NVIDIA/Qwen run completed 20/20 units with context 16384. Real answering, full-system backup and complete PoC acceptance remain open. See the [runtime guide](../runbooks/C_RUNTIME.md) and [acceptance plan](../validation/ACCEPTANCE.md). The historical rationale and Proposed team-integration status below are retained.
+
 ## Context and traceability
 
 Deliver a small working path: explicit sample analysis persistence, candidate/source browsing, save, approve/reject, and approved history. Keep original AI/source content separate from human changes, preserve reviews after restart and avoid an AI dependency for browsing/review.
 
-Trace: FR-04/FR-05/NFR-01/NFR-02/NFR-04/NFR-05 and C-02 -> R-04/R-05/R-09 -> VIEW-PROC/VIEW-DEP and the contract's supporting data view -> TN-03/SC-03 and TN-04/SC-04 -> current working-tree paths -> limited AC-04/05/11/12/14/15 evidence. R-06/R-08 and full deployment remain future integration.
+Trace: FR-04/FR-05/NFR-01/NFR-02/NFR-04/NFR-05 and C-02 -> R-04/R-05/R-09 -> VIEW-PROC/VIEW-DEP and the contract's supporting data view -> TN-03/SC-03 and TN-04/SC-04 -> implementation paths -> limited AC-04/05/11/12/14/15 evidence. At the B checkpoint R-06/R-08 and full deployment were future integration; the current mapping above distinguishes C's implemented R-08 from still-unconnected real answering.
 
 ## Alternatives
 
@@ -38,6 +40,6 @@ The UI is ordinary HTML/CSS/JavaScript served by the same API process. No extern
 
 Original proposals/evidence are immutable through application operations; review events contain full snapshots, field origins and actor/time. Save stays pending; only approved records enter history. Terminal reviews remain read-only. Unique mutation IDs and version checks guard retry/stale submissions. The local file survives restart; exact completed analyses reuse saved results without resetting reviews.
 
-The independent extension provides schema v2, preserving migration, backup/restore, transaction-composable storage and approved timeline. Questions/task ports use explicitly synthetic test adapters. PostgreSQL concurrency/snapshot evidence is complemented by the actual B Docker harness, including volume-backed persistence after containers are recreated. Real A acquisition/AI and C tasks/worker/manifests/fencing/polling/coverage and full three-runtime reproduction remain pending. See the [extension session](../memory/sessions/2026-10-23-b-independent-completion.md), [Docker session](../memory/sessions/2026-10-23-b-docker-verification.md) and [A/C handoff](../planning/B_TO_AC_HANDOFF.md).
+The independent extension provides schema v2, preserving migration, B-only backup/restore, transaction-composable storage and approved timeline. Its Questions/task port checks used explicitly synthetic adapters. PostgreSQL concurrency/snapshot evidence is complemented by B's Docker harness, including persistence after container recreation. At that checkpoint real A acquisition/AI and C's task runtime remained pending; the later C integration is described above. See the [extension session](../memory/sessions/2026-10-23-b-independent-completion.md), [Docker session](../memory/sessions/2026-10-23-b-docker-verification.md) and [dated B handoff](../planning/B_TO_AC_HANDOFF.md).
 
 Commands and observed failure/fix history are in the implementation session and [runbook](../runbooks/LOCAL_RUN.md). Revisit the Web/UI stack, identity mode and physical schema with A/C if their integration needs conflict; preserve existing records through a reviewed migration. No historical source or prior ADR is superseded.

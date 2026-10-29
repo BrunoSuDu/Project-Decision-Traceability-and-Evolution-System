@@ -2,13 +2,15 @@
 
 Status: Proposed design v0.1, recorded 2026-10-23, Europe/London. The requester confirmed responsibility for role B and authorized elaborating the outline. This is not A/C review, technology selection, application implementation or runtime verification. The requester's identifying name remains unconfirmed.
 
+Implementation note, 2026-10-29: the starting-point and delivery sections below preserve the original plan. B's review/storage/history/timeline now exists, and integrated `develop` at `8cde777` connects A analysis through C's real worker/task service. Approved-history answering and full-system backup remain open. Current behavior and acceptance limits are in the [runtime guide](../runbooks/C_RUNTIME.md) and [implemented contract boundary](../architecture/B_DATA_AND_API_CONTRACT.md#9-implemented-subset-and-adapter-boundary). Implementation does not convert proposed design choices into formally accepted team decisions.
+
 Read with the [team work plan](PLANO_TRABALHO_EQUIPA_PT.md), [engineering package](../PL2_Engineering_Package_v2.1.xlsx), [architecture](../architecture/ARCHITECTURE.md) and [acceptance plan](../validation/ACCEPTANCE.md). Detailed proposed fields, operations and examples are in the [B data and API contract](../architecture/B_DATA_AND_API_CONTRACT.md). These two documents form one proposal.
 
 ## 1. Verified starting point and scope
 
 Local baseline: develop at `8e3a933f1407daeae7df5d8f88f252a95af1bca2`, with a clean working tree at intake. Local history contains the work-plan commit `d2548d1` and its merge at `8e3a933`. This corrects the older pre-commit handoff; it does not establish fresh remote status, teammate approval or CI enforcement.
 
-Only the Git-history extractor, its tests and packaging source currently exist. Seven extractor checks have a previous passing record; no new application check has run. Database, Web/API, review, AI analysis, worker, timeline, questions and polling remain unimplemented in this baseline.
+At this 2026-10-23 planning baseline only the Git-history extractor, its tests and packaging source existed. Seven extractor checks had a previous passing record; no new application check had run. Database, Web/API, review, AI analysis, worker, timeline, questions and polling were unimplemented at that checkpoint.
 
 The PoC covers one configured small repository/branch, one host, Web/API, one serial worker and an independent database. Web and worker share one codebase and have separate entry points. Source access is read-only; review edits change internal records. Multi-repository support and live discussion connectors stay outside this scope.
 
@@ -143,7 +145,7 @@ Dates and effort estimates await actual capacity/deadlines. Do not defer identit
 
 ## 10. Traceability and design choices
 
-BD IDs below are local proposed design choices, not new workbook requirement/ADR IDs. The current B working-tree implementation/component evidence is recorded in section 11 and [acceptance](../validation/ACCEPTANCE.md); shared A/C integration remains pending.
+BD IDs below are local proposed design choices, not new workbook requirement/ADR IDs. Section 11 preserves the original B implementation checkpoint; the current integration mapping is in the note above and [acceptance](../validation/ACCEPTANCE.md).
 
 | Choice | Proposed rule | Requirement -> responsibility -> view | Technology need / criterion | Later evidence |
 | --- | --- | --- | --- | --- |
@@ -162,4 +164,4 @@ Before implementation, A/C must review their contracts and B/C must select the a
 
 The requester approved the first B flow, then asked to finish independent B work before A/C handoff. B-D1/B-D2 and the B-side B-D4 interfaces now cover stored analyses, review, history/timeline, cited questions and task/coverage pages. The [implementation record](../decisions/ADR-0002-b-review-implementation.md) retains Python Web/API and relational storage. PostgreSQL 17.10 behavior is now tested independently of Docker; SQLite remains the separate local demo/test adapter. Additive migration, recovery, shared-transaction composition, schemas and key vectors are available.
 
-The B Web/PostgreSQL container harness subsequently passed nine actual build/runtime/browser/recovery/persistence groups; see the [Docker session](../memory/sessions/2026-10-23-b-docker-verification.md). This does not accept shared choices on behalf of A/C. Real acquisition/AI, C task storage/manifests/fencing/polling/coverage, authenticated exposure and full three-runtime reproduction remain pending. See the [A/C handoff](B_TO_AC_HANDOFF.md), [integration examples](../runbooks/B_INTEGRATION.md), [runbook](../runbooks/LOCAL_RUN.md) and [acceptance](../validation/ACCEPTANCE.md). Synthetic adapters demonstrate interface behavior only.
+The B Web/PostgreSQL container harness subsequently passed nine actual build/runtime/browser/recovery/persistence groups; see the [Docker session](../memory/sessions/2026-10-23-b-docker-verification.md). At that B checkpoint real acquisition/AI, C task storage/manifests/fencing/polling/coverage, authenticated exposure and full three-runtime reproduction remained pending. C later implemented the task/runtime boundary and the real analysis-to-storage path was exercised; real answering, full-system recovery and complete PoC acceptance still require work. See the [dated handoff](B_TO_AC_HANDOFF.md), [integration examples](../runbooks/B_INTEGRATION.md), [runbook](../runbooks/LOCAL_RUN.md) and [acceptance](../validation/ACCEPTANCE.md). Neither synthetic checks nor later implementation establish formal acceptance of all shared design choices.

@@ -10,6 +10,8 @@ Este plano organiza o trabalho a partir do código e dos requisitos existentes. 
 
 O planeamento é apresentado por marcos. A equipa deve acrescentar as datas depois de confirmar a disponibilidade dos membros e os prazos da unidade curricular.
 
+**Estado da implementação em 29-10-2026:** o ponto de partida da secção 2 conserva a situação histórica de 23-10-2026. Em `develop`, revisão `8cde777`, A fornece a análise Git/Ollama, B a persistência e revisão, e C o serviço de tarefas, worker, polling e arranque com PostgreSQL. O fluxo real de análise e gravação completou 20/20 unidades com contexto 16384; isto não comprova a qualidade das propostas nem a aceitação de toda a PoC. A geração real de respostas, a importação selecionada de documentos/discussões e a recuperação completa por backup continuam por concluir. Para executar, consultar o [guia do runtime](../runbooks/C_RUNTIME.md). Esta atualização não transforma a proposta de distribuição ou os ADRs em decisões formalmente aceites pela equipa.
+
 ## 1. Objetivo comum e limites da prova de conceito
 
 O objetivo é explicar a evolução das decisões de um projeto através de evidências verificáveis e revisão humana.

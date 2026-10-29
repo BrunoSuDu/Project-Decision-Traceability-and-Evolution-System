@@ -1,6 +1,16 @@
 # Acceptance plan and evidence
 
-Source: Requirements and Tech Selection sheets of the [engineering package](../PL2_Engineering_Package_v2.1.xlsx). Current summary reconciled 2026-10-28; the dated A and B checkpoints below retain their original environments, revisions and results. This matrix includes standalone A pipeline and B review component evidence. No full integrated PoC requirement is marked passed.
+Source: Requirements and Tech Selection sheets of the [engineering package](../PL2_Engineering_Package_v2.1.xlsx). Current summary reviewed 2026-10-29; the dated A/B/C checkpoints below retain their original environments, revisions and results. Component/scripted tests, real-model execution and formal quality/full-system acceptance have different scopes. No full integrated PoC requirement is marked passed.
+
+## Current integrated execution boundary
+
+Implementation baseline: `develop` at `8cde777` (PR #8), with A's corrected `a-prompts-v1.1` / `a-analyser-0.2`, B review storage and C's real worker/task/coverage service. The [runtime guide](../runbooks/C_RUNTIME.md) is the current startup reference; the old component handoffs are dated checkpoints.
+
+The 2026-10-28 manual Windows/Docker NVIDIA run used this repository's local `develop` at that revision, an RTX 3070 Ti Laptop GPU (8 GiB), PostgreSQL 17 and `qwen3.5:4b-q4_K_M`. With context 16384, the task/API reported `Completed`, 20/20 required units, no failed/pending units and 24 stored candidates. An earlier context-8192 task failed after six completed units on `input_too_large`; those six candidates were preserved, explaining the later 30-item Inbox. These runtime observations came from the local task/coverage/candidate APIs; no new portable raw-evidence bundle or test rerun is supplied by this documentation update.
+
+This establishes the real acquisition/grouping/inference-to-storage path on one source/configuration. It does not establish candidate accuracy, complete real-data review/retry/update acceptance, a connected answer provider, full-schema backup/restore or acceptance of proposed ADRs. Qualitative inspection found what/why confusion, proposed/open items overstated as adopted decisions, inaccurate summaries and maintenance/merge noise. The ground-truth template is still unfilled; no precision/recall result is claimed. Group/source time is not a verified decision date.
+
+The earlier C scripted checkpoints below retain their recovery/idempotency/persistence scope. They are not evidence that those scenarios were rerun with the real model. Context/model changes after a failed manifest currently require a new source configuration reference; the [documented workaround](../runbooks/C_RUNTIME.md#context-changes-after-a-failure) does not mark that implementation limitation fixed.
 
 ## Available component evidence
 

@@ -1,6 +1,6 @@
 # Part A analysis in Docker
 
-Runs member A's pipeline (extract commits -> build evidence and change sets -> LLM analysis) against the demonstration repository, with Ollama in a container. Defined in [compose.analysis.yaml](../../compose.analysis.yaml). Recorded 2026-10-25.
+Runs member A's standalone pipeline (extract commits -> build evidence and change sets -> LLM analysis), producing JSON files with Ollama in a container. Defined in [compose.analysis.yaml](../../compose.analysis.yaml). Operation reviewed 2026-10-29. To run real analysis directly into B's Review inbox through C, use [the integrated runtime](C_RUNTIME.md) instead; this standalone command does not import its JSON into B.
 
 ## Services
 
@@ -12,30 +12,22 @@ Runs member A's pipeline (extract commits -> build evidence and change sets -> L
 | `analyzer` | `tools` | The pipeline. Demo repo mounted read-only at `/repo`, output folder at `/data` |
 | `tests` | `test` | The standard-library tests with scripted providers; needs no GPU and no Ollama |
 
-Start exactly one Ollama profile. All three answer as `ollama` on the Compose network and share the named volume `iacd-analysis_ollama_models`, so the model downloads once. No port is published to the host.
+Start exactly one Ollama profile. All three answer as `ollama` on the Compose network and share the named volume `iacd-analysis_ollama_models`, also used by `compose.poc.yaml`. Stop the other stack's Ollama before switching; run only one instance against that cache/GPU at a time. No port is published to the host.
 
 **Native Ollama:** a natively installed Ollama does not conflict with the container on ports, but it competes for GPU memory while it has a model loaded. Check it with `ollama ps`. If a model is listed, stop the native service before the run (Linux: `sudo systemctl stop ollama`; start it again afterwards with `sudo systemctl start ollama`).
 
 ## Prerequisites
 
 - Docker Engine with Compose v2, or Docker Desktop.
-- NVIDIA profile on Linux: NVIDIA driver plus nvidia-container-toolkit. On Windows: Docker Desktop with the WSL 2 backend and a current NVIDIA driver (not verified by the team).
+- NVIDIA profile on Linux: NVIDIA driver plus nvidia-container-toolkit. On Windows: Docker Desktop with the WSL 2 backend and NVIDIA GPU access; the later integrated runtime was exercised with an RTX 3070 Ti Laptop GPU (8 GiB).
 - AMD profile: Linux only, with a ROCm-supported GPU; some cards need `HSA_OVERRIDE_GFX_VERSION`. Unverified.
-- Disk: about 3.8 GB for the Ollama image, 3.3 GB for `qwen3.5:4b-q4_K_M` and about 0.2 GB for the analyzer image. See the README hardware table.
+- A's historical disk observation: about 3.8 GB download / 9.4 GB unpacked for Ollama, 3.3 GB for `qwen3.5:4b-q4_K_M` and 0.3 GB for the analyzer image. Leave room for unpacking and runtime data; these are measurements of one setup. See the README hardware table.
 
-## Get the code and the pinned demo source
+## Select an existing source
 
-PowerShell or bash:
+Run from an existing project checkout containing the A pipeline. The root `.env.example` now selects this same checkout (`SOURCE_REPO=.`), its local `develop` branch, an empty `SOURCE_EXPECTED_HEAD` and context 16384. Copy it to `.env` only if that file does not already exist. Review the source values once; no temporary program/source clone is required. Shell environment values override `.env`.
 
-~~~sh
-git clone https://github.com/BrunoSuDu/Project-Decision-Traceability-and-Evolution-System.git
-cd Project-Decision-Traceability-and-Evolution-System
-git switch feat/a-evidence-analysis
-git clone https://github.com/BossCat9099/git-CI-tutorial-LAIA.git
-git -C git-CI-tutorial-LAIA switch -C main 0c2d00869f78d4291e921abaa418f81433635527
-~~~
-
-The last command points the fresh clone's local `main` at the pinned demonstration snapshot. The analyzer refuses to run if `main` is anywhere else; set `SOURCE_EXPECTED_HEAD` to an empty value to analyse a different snapshot on purpose.
+The historical `git-CI-tutorial-LAIA` snapshot at `0c2d00869f78d4291e921abaa418f81433635527` is an optional source, not a required startup dependency; it was inaccessible during later reproduction. If that repository is available and deliberately selected, configure its local path/ref and optional expected revision explicitly. The Compose fallback pin still applies when `SOURCE_EXPECTED_HEAD` is unset; set `SOURCE_EXPECTED_HEAD=` in `.env` to analyse the chosen branch without that pin.
 
 ## Run (main instructions)
 
@@ -44,9 +36,9 @@ The last command points the fresh clone's local `main` at the pinned demonstrati
 ~~~powershell
 New-Item -ItemType Directory -Force .local/analysis | Out-Null
 docker compose -f compose.analysis.yaml --profile nvidia up -d --wait ollama-nvidia   # or: --profile cpu ... ollama-cpu
-docker compose -f compose.analysis.yaml run --rm --build analyzer pull                 # first time only: downloads the model
-docker compose -f compose.analysis.yaml run --rm analyzer run
-docker compose -f compose.analysis.yaml --profile nvidia down                          # stops Ollama; the model volume is kept
+docker compose -f compose.analysis.yaml --profile nvidia run --rm --no-deps --build analyzer pull
+docker compose -f compose.analysis.yaml --profile nvidia run --rm --no-deps analyzer run
+docker compose -f compose.analysis.yaml --profile nvidia stop
 ~~~
 
 ### Linux / macOS (bash)
@@ -57,14 +49,14 @@ Pass your own user and group IDs, so that the output files belong to you:
 export HOST_UID=$(id -u) HOST_GID=$(id -g)
 mkdir -p .local/analysis
 docker compose -f compose.analysis.yaml --profile nvidia up -d --wait ollama-nvidia   # or: amd / cpu
-docker compose -f compose.analysis.yaml run --rm --build analyzer pull
-docker compose -f compose.analysis.yaml run --rm analyzer run
-docker compose -f compose.analysis.yaml --profile nvidia down
+docker compose -f compose.analysis.yaml --profile nvidia run --rm --no-deps --build analyzer pull
+docker compose -f compose.analysis.yaml --profile nvidia run --rm --no-deps analyzer run
+docker compose -f compose.analysis.yaml --profile nvidia stop
 ~~~
 
 Shortcut: `./scripts/analysis-up.sh` does the same. It detects an NVIDIA GPU (driver and Docker runtime), then an AMD GPU (`/dev/kfd`), and otherwise uses `cpu`. Force a profile with `ANALYSIS_PROFILE=cpu ./scripts/analysis-up.sh`. macOS Docker has no GPU access, so it always uses `cpu`.
 
-On Windows and macOS, Docker Desktop maps file ownership for bind mounts, so `HOST_UID`/`HOST_GID` are not needed (not verified by the team). Without them on Linux, the container runs as uid 10001 and cannot write to your output folder.
+Windows bind-mounted output was used without `HOST_UID`/`HOST_GID` in the later manual A run. macOS remains unverified. Without matching ownership on Linux, the default uid 10001 may be unable to write to the output folder.
 
 ## Tests without a GPU
 
@@ -104,7 +96,7 @@ The run writes `analyses.json` after every change set, so an interrupted run kee
 
 ## Configuration
 
-Set these as environment variables before `docker compose`, or in the `.env` file next to the compose file.
+Set these as environment variables before `docker compose`, or in `.env` next to the Compose file. The table lists code/Compose fallbacks when unset. The tracked `.env.example` overrides source/ref/context for the current project example; it does not change these runtime defaults.
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
@@ -123,7 +115,10 @@ Set these as environment variables before `docker compose`, or in the `.env` fil
 
 - `... is not in the Ollama volume yet`: run the `pull` command.
 - `Ollama is not reachable`: start one Ollama profile first, and check `docker compose -f compose.analysis.yaml ps`.
-- `main is at …, not the expected …`: run the `git switch -C main <pinned>` step, or change `SOURCE_EXPECTED_HEAD`.
+- `main is at …, not the expected …`: verify the selected source/ref and pin. Select the intended existing revision, or deliberately clear/change `SOURCE_EXPECTED_HEAD`; do not reset a working branch just to satisfy an old demonstration pin.
+- `input_too_large`: A's character-based prompt estimate exceeds the configured context budget. The current project example uses 16384 because 8192 refused long file prompts; larger contexts need more memory and automatic chunking is not implemented. For an integrated failed task, follow [C's configuration-change procedure](C_RUNTIME.md#context-changes-after-a-failure), not Retry under different settings.
 - `Permission denied` writing `/data` on Linux: export `HOST_UID`/`HOST_GID` and create the output folder before the run.
 - Is the GPU in use? Run `docker compose -f compose.analysis.yaml --profile nvidia exec ollama-nvidia ollama ps` during a run and look at the PROCESSOR column.
 - Builds need no buildx/BuildKit; the classic builder works.
+
+The corrected `a-prompts-v1.1` / `a-analyser-0.2` provider completed the later integrated 20-unit run on this project, as described in [C runtime verification](C_RUNTIME.md#verification-scope-and-remaining-limits). A's earlier Linux/demo-source timing and resource measurements retain their own scope. Source-quote existence checks do not establish a correct reason or decision; review unsupported adoption claims, maintenance noise, grouping dates and semantic duplicates separately.

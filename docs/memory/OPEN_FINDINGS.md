@@ -57,3 +57,11 @@ Member-prefixed IDs (A-OF-nn) coexist with OF-01 through OF-25. The nine B entri
 | C-OF-05 | Worker uses ANALYZER_PROVIDER=ollama through A's OllamaProvider, but no real-model run through the worker has happened | Open | Run with an Ollama profile on the demonstration repository; members A/C |
 | C-OF-01a | 2026-10-28 addendum to C-OF-01: `compose.poc.yaml` built and ran on the requester's Windows PC (Docker Desktop 29.8.2); crash/retry/persistence verified in containers | Resolved for the requester's machine; teammate reproduction still open (AC-17) | [Docker evidence](../validation/evidence/2026-10-28-c-docker-run.txt) |
 | C-OF-06 | A's demonstration source `BossCat9099/git-CI-tutorial-LAIA` returned "Repository not found" for member C's account | Open | Member A shares access, or the team agrees on another source; the Docker run used this project's develop history instead |
+
+## Member A entries, 2026-11-13
+
+| ID | Finding | Status | Next evidence / owner |
+| --- | --- | --- | --- |
+| A-OF-10 | Questions returned 503 "answer service not connected": no `AnswerProvider` existed and `task_runtime` passed none | Implemented on `feat/a-answer-provider` (uncommitted at recording): `pipeline/answer_questions.py`, connected when `ANALYZER_PROVIDER=ollama`; scripted-model checks through B's real `answer_question` passed. See the [session](sessions/2026-11-13-a-answer-provider.md) | Run a real model on approved demonstration decisions and record answers; teammate review; member A |
+| A-OF-11 | Answer retrieval ranks approved decisions by shared words only, and provenance (model, `a-answer-prompts-v1`) is carried in `limitation` because B's `AnswerOutput` forbids extra fields | Known limitation, proposed design | Consider embedding similarity (A-OF-05) and a B contract field for answer provenance (B/A agreement) |
+

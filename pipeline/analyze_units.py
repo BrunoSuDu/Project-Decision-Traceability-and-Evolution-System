@@ -117,9 +117,10 @@ class OllamaProvider:
     name = "ollama"
 
     def __init__(self, model=DEFAULT_MODEL, base_url="http://localhost:11434", timeout=300,
-                 num_ctx=8192, seed=42, transport=http_post_json):
+                 num_ctx=8192, seed=42, transport=http_post_json, system_prompt=SYSTEM_PROMPT):
         self.model, self.base_url, self.timeout = model, base_url.rstrip("/"), timeout
         self.num_ctx, self.seed, self.transport = num_ctx, seed, transport
+        self.system_prompt = system_prompt
 
     def describe(self):
         # Numbers are strings so the configuration digest does not depend on float formatting.
@@ -129,10 +130,10 @@ class OllamaProvider:
 
     def generate(self, step, prompt, schema):
         # Ollama silently drops text beyond num_ctx; refuse instead (about 3 characters per token).
-        if (len(SYSTEM_PROMPT) + len(prompt)) / 3 > self.num_ctx * 0.8:
+        if (len(self.system_prompt) + len(prompt)) / 3 > self.num_ctx * 0.8:
             raise PromptTooLarge(f"A {len(prompt)}-character {step} prompt may not fit num_ctx={self.num_ctx}")
         body = {"model": self.model, "stream": False, "think": False, "format": schema,
-                "messages": [{"role": "system", "content": SYSTEM_PROMPT},
+                "messages": [{"role": "system", "content": self.system_prompt},
                              {"role": "user", "content": prompt}],
                 "options": {"temperature": 0, "seed": self.seed, "num_ctx": self.num_ctx}}
         reply = self.transport(f"{self.base_url}/api/chat", body, self.timeout)

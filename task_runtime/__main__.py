@@ -11,6 +11,19 @@ from pathlib import Path
 from review_app.database import make_engine
 
 
+def make_answerer(config):
+    """A's approved-history answer provider, using the analyser's Ollama settings.
+
+    The scripted provider calls no model, so it gets no answerer: Questions then reports the
+    answer service as not connected instead of showing invented answers.
+    """
+    if config.provider != "ollama":
+        return None
+    from .pipeline_bridge import PIPELINE  # noqa: F401  (puts pipeline/ on sys.path)
+    from answer_questions import make_ollama_answerer
+    return make_ollama_answerer(config.model, config.ollama_url, config.timeout, config.num_ctx)
+
+
 def build_app(config=None):
     """B's Web/API composed with C's real TaskService (same database)."""
     from review_app.integrations import Services
@@ -23,7 +36,8 @@ def build_app(config=None):
     config = config or RuntimeConfig.from_env()
     engine = make_engine(config.database_url)
     initialize_runtime(engine)
-    services = Services(tasks=RuntimeTaskService(engine, config), configuration_reference=config.config_reference)
+    services = Services(answerer=make_answerer(config), tasks=RuntimeTaskService(engine, config),
+                        configuration_reference=config.config_reference)
     import os
     settings = Settings(config.database_url, os.environ.get("REVIEWER_ID", "local-reviewer"),
                         os.environ.get("REVIEWER_NAME", "Local reviewer"))

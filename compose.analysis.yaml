@@ -94,6 +94,7 @@ services:
       - tests.test_build_units
       - tests.test_analyze_units
       - tests.test_score_analysis
+      - tests.test_answer_questions
     command: []
     volumes:
       - type: bind

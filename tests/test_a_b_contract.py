@@ -11,9 +11,11 @@ import unittest
 from review_app.contracts import AnalysisInput, ReviewInput
 from review_app.database import initialize, make_engine
 from review_app.identity import analysis_identity
+from review_app.integrations import Services, answer_question
 from review_app.projections import approved_context, timeline
 from review_app.storage import Store
 from tests import test_analyze_units as fixtures
+import answer_questions  # noqa: E402  (pipeline/ is on sys.path through the fixtures module)
 
 
 class AToBContractTests(unittest.TestCase):
@@ -95,6 +97,56 @@ class AToBContractTests(unittest.TestCase):
         self.assertNotEqual(data.config_digest, old_keys["config_digest"])
         self.assertNotEqual(data.analysis_key, old_keys["analysis_key"])
         self.assertEqual(json.loads(data.original_ai_output)["steps"][-1]["step"], "group")
+
+    def approve_documented(self):
+        data = self.analyse(0, lambda ids: {
+            "status": "documented", "text": "Avoid retraining in the deploy job.",
+            "quote": "so that the deploy job does not retrain it", "evidence_ids": ids})
+        self.store.store_analysis(data)
+        candidate_id = self.store.list_candidates()["items"][0]["id"]
+        content = copy.deepcopy(self.store.candidate(candidate_id)["current_content"])
+        content["reason"].pop("status")
+        self.store.review(candidate_id, ReviewInput(expected_version=1, mutation_id="synthetic-answer-approve",
+                                                    action="approve", content=content),
+                          "synthetic-reviewer", "Synthetic reviewer")
+        return candidate_id
+
+    def test_answer_provider_passes_b_citation_checks(self):
+        candidate_id = self.approve_documented()
+        seen = []
+
+        def model(step, prompt):
+            seen.append(prompt)
+            return json.dumps({"status": "answered", "limitation": None, "claims": [
+                {"text": "The model file is built so the deploy job does not retrain it.", "sources": ["E1"]},
+                {"text": "Unsupported statement.", "sources": ["E42"]}]})
+        services = Services(answerer=answer_questions.HistoryAnswerer(fixtures.analyzer.FakeProvider(model)))
+        result = answer_question(self.store, services, "Why is the model not retrained on deploy?")
+        self.assertEqual(result["status"], "answered")
+        self.assertEqual(len(result["claims"]), 1)
+        citation = result["claims"][0]["citations"][0]
+        self.assertEqual((citation["candidate_id"], citation["candidate_version"]), (candidate_id, 2))
+        self.assertIn("Reason (documented in the source)", seen[0])
+        self.assertIn("1 generated statement(s)", result["limitation"])
+
+    def test_answer_provider_without_supported_claims_is_insufficient(self):
+        self.approve_documented()
+        model = lambda step, prompt: json.dumps({"status": "answered", "limitation": None,
+                                                 "claims": [{"text": "Guess.", "sources": []}]})
+        services = Services(answerer=answer_questions.HistoryAnswerer(fixtures.analyzer.FakeProvider(model)))
+        result = answer_question(self.store, services, "Who approved the database?")
+        self.assertEqual(result["status"], "insufficient_evidence")
+        self.assertEqual(result["claims"], [])
+
+    def test_runtime_connects_answers_only_for_a_real_model(self):
+        from task_runtime.__main__ import make_answerer
+        from task_runtime.config import RuntimeConfig
+        base = dict(database_url="sqlite://", config_reference="synthetic", repo_path="/repo",
+                    repo_id="synthetic", branch="main")
+        self.assertIsNone(make_answerer(RuntimeConfig(**base, provider="scripted")))
+        answerer = make_answerer(RuntimeConfig(**base, provider="ollama", model="synthetic-model", num_ctx=4096))
+        self.assertIsInstance(answerer, answer_questions.HistoryAnswerer)
+        self.assertEqual((answerer.provider.model, answerer.provider.num_ctx), ("synthetic-model", 4096))
 
 
 if __name__ == "__main__":

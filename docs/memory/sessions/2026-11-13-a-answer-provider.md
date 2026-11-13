@@ -48,3 +48,17 @@ Proposed by the assistant and implemented at the requester's direction; not yet 
 - Final branch and working tree: `feat/a-answer-provider`, uncommitted changes listed above; `partA.zip` and `repo.bundle` still untracked and untouched.
 - Open: real-model run of Questions on approved demonstration decisions (A-OF-10), teammate review, ground truth (A-OF-07a).
 - Git/external operations actually performed: `git pull` on develop (no change), `git switch -c feat/a-answer-provider`. No commit, push or PR.
+
+## Addendum, recorded 2026-11-13T20:28:05+00:00 (Europe/London): real-model run and prompt v2
+
+| Event | Contributor | Action | Result / evidence |
+| --- | --- | --- | --- |
+| S6 | requester | Started `compose.poc.yaml` with `--profile nvidia` and `ANALYZER_PROVIDER=ollama`, source this checkout's `develop` (8a31bd1), context 16384, on a GTX 1650 Max-Q 4 GiB laptop with 15 GiB RAM | Task task-7d34f7c9… froze 22 units |
+| S7 | assistant (diagnosis) | Attempt 1 failed at 16:37 UTC: `provider_unavailable: HTTP 500 … unexpected EOF` after 6/22 units | Kernel log: OOM killer killed `llama-server` (about 5.3 GB anon RSS) at 16:37:34; model split 39% CPU / 61% GPU. Hardware/memory limit, not a code fault |
+| S8 | requester | Closed unrelated applications and retried with unchanged settings | Attempt 2 completed 22/22 (16:44–19:22 UTC); the 6 earlier units were reused |
+| S9 | requester | Reviewed the candidates: approved 25 and rejected 5. The requester described the choice as random, so these approvals are test data, not a content review | Approved records in the local PoC database only |
+| S10 | requester | Asked "what was the split of work? how many parts?" in the Web UI (prompt v1) | `insufficient_evidence`. Diagnosis: 16 of 25 decisions in a 36,060-character prompt, the relevant two ranked 10–11, and the 4B model refused although one decision stated "A/B/C work packages" |
+| S11 | assistant | Prompt v2 (`a-answer-prompts-v2`): at most 8 decisions; evidence capped at 2400 characters per decision; words split on punctuation with light plural stemming; reviewed summary matches weighted double; partial answers allowed | 13,203-character prompt; the model still refused without thinking (three variants tried, 38–39 s each) |
+| S12 | assistant | Enabled Ollama thinking for answering only (`OllamaProvider(think=...)`; default stays off, so analysis keys are unchanged). Status is `answered` whenever supported cited claims remain | Verified in the running web container with the working-tree modules copied to /tmp (image not rebuilt): split-of-work question answered in 80 s, citing the two work-plan decisions with a caveat; "Which cloud provider is the system deployed to?" gave `insufficient_evidence` in 101 s |
+
+Checks after S11–S12: the standard-library A selection passed 56 tests; the full suite passed, with 4 PostgreSQL-only skipped. Two real questions are a smoke test, not a quality evaluation; the approved set was not a curated review. The Web UI uses the new code only after the image is rebuilt.

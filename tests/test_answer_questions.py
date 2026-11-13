@@ -80,6 +80,13 @@ class AnswerMapping(unittest.TestCase):
         self.assertEqual(result["status"], "insufficient_evidence")
         self.assertIn("Nothing about databases.", result["limitation"])
 
+    def test_supported_claims_count_even_if_the_model_says_insufficient(self):
+        fake = provider({"status": "insufficient_evidence", "limitation": "Details for A and B are missing.",
+                         "claims": [{"text": "The plan has three parts (A, B, C).", "sources": ["D1"]}]})
+        result = answers.HistoryAnswerer(fake).answer("How many parts?", context())
+        self.assertEqual(result["status"], "answered")
+        self.assertIn("Details for A and B are missing.", result["limitation"])
+
     def test_unreadable_reply_fails_instead_of_answering(self):
         fake = FakeProvider(lambda step, prompt: "not json")
         with self.assertRaises(answers.AnswerFailure):
@@ -108,7 +115,25 @@ class AnswerPrompt(unittest.TestCase):
                          "claims": [{"text": "Something.", "sources": ["D1"]}]})
         answerer = answers.HistoryAnswerer(fake)
         answerer._budget = lambda: 2500
-        self.assertIn("Only 1 of the 2", answerer.answer("CI?", data)["limitation"])
+        self.assertIn("given the 1 most related of the 2", answerer.answer("CI?", data)["limitation"])
+
+    def test_hyphens_and_plurals_match_and_summary_counts_double(self):
+        data = context()
+        plan = entry("c-plan", "Adopt team work-allocation plan", items=[evidence("ev-plan", content="add plan")])
+        plan["current_content"]["description"] = "Define A/B/C work packages for the team."
+        data["entries"].append(plan)
+        ranked = answers.rank_entries("What was the split of work? How many parts and packages?", data["entries"])
+        self.assertEqual(ranked[0]["id"], "c-plan")
+        self.assertEqual(answers._words("work-allocation parts packages class"),
+                         {"work", "allocation", "part", "package", "class"})
+
+    def test_at_most_max_decisions_and_capped_evidence_per_decision(self):
+        many = [entry(f"c{i}", f"Decision {i}", items=[evidence(f"ev{i}-{j}", content="x" * 1100) for j in range(4)])
+                for i in range(12)]
+        prompt, labels, included, total = answers.build_prompt("anything", {"entries": many}, 10 ** 6)
+        self.assertEqual((included, total), (answers.MAX_DECISIONS, 12))
+        self.assertIn("2 more evidence record(s) of D1 not shown", prompt)
+        self.assertEqual(len(labels["D1"]), 2)  # a decision label cites only shown evidence
 
     def test_nothing_fits_means_no_model_call(self):
         fake = provider({})
@@ -127,6 +152,7 @@ class AnswerPrompt(unittest.TestCase):
         answerer.answer("Why?", context())
         self.assertEqual(sent[0]["messages"][0]["content"], answers.ANSWER_SYSTEM_PROMPT)
         self.assertEqual(sent[0]["format"], answers.ANSWER_SCHEMA)
+        self.assertTrue(sent[0]["think"])
 
 
 if __name__ == "__main__":

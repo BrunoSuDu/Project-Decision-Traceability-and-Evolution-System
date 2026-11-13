@@ -4,8 +4,9 @@ A's approved-history answer provider (A-06, FR-06): answer one question with cit
 B's Web/API calls HistoryAnswerer.answer(question, context), where context is B's bounded
 snapshot of approved decisions only (review_app.projections.approved_context). This module:
 
-  1. picks the approved decisions most related to the question and fits them, with
-     shortened evidence text, into the model's context window;
+  1. picks the few approved decisions most related to the question (at most
+     MAX_DECISIONS, with shortened evidence text) that fit the model's context window;
+     a small model answers better from a short prompt than from the whole history;
   2. labels each decision D1, D2, ... and each evidence record E1, E2, ... so a small
      model never has to copy hashes or identifiers;
   3. asks the model for claims that name their labels;
@@ -29,10 +30,15 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from analyze_units import OllamaProvider  # noqa: E402
 
-ANSWER_PROMPT_VERSION = "a-answer-prompts-v1"
+ANSWER_PROMPT_VERSION = "a-answer-prompts-v2"
+# Thinking roughly doubles the answer time (about 80 s instead of 38 s on a GTX 1650, 13 Nov 2026),
+# but without it the 4B model refused questions whose answer was stated in other words.
+ANSWER_THINK = True
 MAX_CLAIMS = 20
 MAX_CITATIONS = 100
-EVIDENCE_CHARS = 1200
+EVIDENCE_CHARS = 1200          # per evidence record
+DECISION_EVIDENCE_CHARS = 2400  # per decision, all its evidence together
+MAX_DECISIONS = 8
 TEXT_AVAILABILITY = {"available", "truncated"}
 
 ANSWER_SYSTEM_PROMPT = (
@@ -54,7 +60,7 @@ STOPWORDS = set("""a an and are as at be by did do does for from had has have ho
 of on or that the their them they this to was were what when where which who why will with
 we our you your there been into about after before over than then also not no yes can could
 should would decision decisions project""".split())
-WORD = re.compile(r"[a-z0-9][a-z0-9_.+-]*")
+WORD = re.compile(r"[a-z0-9]+")
 LABEL = re.compile(r"\b([DE])(\d+)\b")
 
 
@@ -62,8 +68,18 @@ class AnswerFailure(Exception):
     """The model's reply could not be read; B reports the answer service as unavailable."""
 
 
+def _stem(word):
+    """Very light stemming so 'parts'/'part' and 'packages'/'package' match."""
+    if len(word) > 5 and word.endswith("ies"):
+        return word[:-3] + "y"
+    if len(word) > 4 and word.endswith("s") and not word.endswith("ss"):
+        return word[:-1]
+    return word
+
+
 def _words(text):
-    return {word for word in WORD.findall((text or "").lower()) if len(word) > 2 and word not in STOPWORDS}
+    return {_stem(word) for word in WORD.findall((text or "").lower())
+            if len(word) > 2 and word not in STOPWORDS}
 
 
 def _reason(entry):
@@ -72,9 +88,13 @@ def _reason(entry):
     return status, reason.get("text")
 
 
-def _entry_text(entry):
+def _summary_text(entry):
     content = entry.get("current_content") or {}
-    parts = [entry.get("title"), content.get("description"), _reason(entry)[1]]
+    return " ".join(part for part in (entry.get("title"), content.get("description"), _reason(entry)[1]) if part)
+
+
+def _evidence_text(entry):
+    parts = []
     for evidence in entry.get("evidence", []):
         parts.append(json.dumps(evidence.get("locator") or {}, ensure_ascii=False))
         if evidence.get("availability") in TEXT_AVAILABILITY:
@@ -82,10 +102,15 @@ def _entry_text(entry):
     return " ".join(part for part in parts if part)
 
 
+def relevance(asked, entry):
+    """Shared words; a match in the reviewed title/description/reason counts double."""
+    return 2 * len(asked & _words(_summary_text(entry))) + len(asked & _words(_evidence_text(entry)))
+
+
 def rank_entries(question, entries):
-    """Most related first (shared words), then the original order; nothing is dropped here."""
+    """Most related first, then the original order; nothing is dropped here."""
     asked = _words(question)
-    scored = [(-len(asked & _words(_entry_text(entry))), index, entry) for index, entry in enumerate(entries)]
+    scored = [(-relevance(asked, entry), index, entry) for index, entry in enumerate(entries)]
     return [entry for _, _, entry in sorted(scored, key=lambda item: item[:2])]
 
 
@@ -132,25 +157,37 @@ def build_prompt(question, context, budget):
               "(evidence labels like E3, or decision labels like D1).",
               "- Say a reason is unknown when the decision says so. Say when a reason came from a human reviewer.",
               "- Source times are commit times, not verified decision dates.",
-              "- If the decisions do not answer the question, use status insufficient_evidence with no claims.",
+              "- If the decisions answer only part of the question, answer that part and say what is missing in limitation.",
+              "- Use status insufficient_evidence with no claims only when nothing below helps answer the question.",
               "- Put any caveat (for example missing coverage) in limitation, otherwise null.", ""]
     blocks, labels, used = [], {}, len("\n".join(header))
     e_number = 0
     for entry in entries:
+        if len(blocks) == MAX_DECISIONS:
+            break
         d_label = f"D{len(blocks) + 1}"
-        evidence_parts, evidence_labels, entry_labels = [], [], {}
-        for evidence in entry.get("evidence", []):
+        evidence_parts, evidence_labels, entry_labels, shown, chars = [], [], {}, [], 0
+        items = entry.get("evidence", [])
+        for evidence in items:
+            text = _evidence_block(f"E{e_number + len(evidence_labels) + 1}", evidence)
+            if evidence_parts and chars + len(text) > DECISION_EVIDENCE_CHARS:
+                break
             e_label = f"E{e_number + len(evidence_labels) + 1}"
             evidence_labels.append(e_label)
-            evidence_parts.append(_evidence_block(e_label, evidence))
+            evidence_parts.append(text)
             entry_labels[e_label] = [_citation(entry, evidence)]
+            shown.append(evidence)
+            chars += len(text)
+        if len(shown) < len(items):
+            evidence_parts.append(f"({len(items) - len(shown)} more evidence record(s) of {d_label} not shown)")
         block = _decision_block(d_label, entry, evidence_labels) + "\n" + "\n".join(evidence_parts) + "\n"
         if used + len(block) > budget:
             continue  # a smaller, less related decision may still fit
         blocks.append(block)
         used += len(block)
         e_number += len(evidence_labels)
-        entry_labels[d_label] = [_citation(entry, evidence) for evidence in entry.get("evidence", [])]
+        # A decision label cites only the evidence the model was actually shown.
+        entry_labels[d_label] = [_citation(entry, evidence) for evidence in shown]
         labels.update(entry_labels)
     return "\n".join(header + blocks), labels, len(blocks), len(entries)
 
@@ -217,8 +254,8 @@ class HistoryAnswerer:
         text, model = self.provider.generate("answer", prompt, ANSWER_SCHEMA)
         claims, dropped, model_note = parse_reply(text, labels)
         if included < total:
-            notes.append(f"Only {included} of the {total} supplied approved decisions fitted in the model's "
-                         "context; the most related ones were chosen by shared words.")
+            notes.append(f"The model was given the {included} most related of the {total} supplied approved "
+                         "decisions, chosen by shared words.")
         if dropped:
             notes.append(f"{dropped} generated statement(s) named no supplied source and were removed.")
         if model_note:
@@ -232,5 +269,6 @@ class HistoryAnswerer:
 
 
 def make_ollama_answerer(model, base_url, timeout=300, num_ctx=8192):
-    provider = OllamaProvider(model, base_url, timeout, num_ctx, system_prompt=ANSWER_SYSTEM_PROMPT)
+    provider = OllamaProvider(model, base_url, timeout, num_ctx, system_prompt=ANSWER_SYSTEM_PROMPT,
+                              think=ANSWER_THINK)
     return HistoryAnswerer(provider)

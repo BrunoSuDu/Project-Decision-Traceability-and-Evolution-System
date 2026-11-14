@@ -38,11 +38,11 @@ async function askQuestion(event) {
   const result = $("#question-result"); result.replaceChildren(node("p", "", "Reading approved evidence…"));
   try {
     const {data} = await api("/api/v1/questions", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({question})});
-    result.replaceChildren(node("h3", "", {answered: "Answer with sources", insufficient_evidence: "Insufficient approved evidence", empty_history: "No approved history yet", context_limit: "Approved context exceeds the local limit"}[data.status]));
-    if (data.limitation) result.append(node("p", "", data.limitation));
-    for (const message of data.notices) result.append(node("p", "coverage-notice", message));
-    detailLine(result, "Snapshot captured", date(data.context.captured_at));
-    detailLine(result, "Approved records supplied / total", `${data.context.entries.length} / ${data.context.approved_total}`);
+    result.replaceChildren(node("h3", "", {answered: "Answer", insufficient_evidence: "No answer in the approved history", empty_history: "No approved history yet", context_limit: "Approved context exceeds the local limit"}[data.status]));
+    // A's provider puts its process notes after "About this answer:"; show only the caveat before it.
+    const limitation = data.limitation || "", marker = limitation.indexOf("About this answer:");
+    const caveat = (marker < 0 ? limitation : limitation.slice(0, marker)).trim();
+    const about = marker < 0 ? "" : limitation.slice(marker).trim();
     for (const claim of data.claims) {
       const section = node("section", "answer-claim"); section.append(node("p", "claim-text", claim.text));
       for (const reference of claim.citations) {
@@ -56,11 +56,18 @@ async function askQuestion(event) {
         detailLine(body, "Source availability", source.availability);
         if (source.limitation) body.append(node("p", "coverage-notice", source.limitation));
         body.append(node("pre", "evidence-code", source.content));
-        section.append(disclosure(record.title + " · " + source.kind, body));
+        section.append(disclosure("Source: " + record.title + " · " + source.kind, body));
       }
       result.append(section);
     }
-    const coverage = node("div", "coverage-box"); coverageBox(coverage, data.context.coverage); result.append(coverage);
+    if (caveat) result.append(node("p", "answer-caveat", caveat));
+    const how = node("div", "");
+    if (about) how.append(node("p", "", about));
+    for (const message of data.notices) how.append(node("p", "coverage-notice", message));
+    detailLine(how, "Snapshot captured", date(data.context.captured_at));
+    detailLine(how, "Approved records supplied / total", `${data.context.entries.length} / ${data.context.approved_total}`);
+    const coverage = node("div", "coverage-box"); coverageBox(coverage, data.context.coverage); how.append(coverage);
+    result.append(disclosure("How this answer was made", how));
   } catch (error) { result.replaceChildren(node("p", "coverage-notice", error.message)); }
   finally { state.busy = false; $("#ask-question").disabled = false; }
 }

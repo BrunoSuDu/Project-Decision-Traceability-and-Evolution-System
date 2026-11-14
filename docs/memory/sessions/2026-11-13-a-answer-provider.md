@@ -62,3 +62,14 @@ Proposed by the assistant and implemented at the requester's direction; not yet 
 | S12 | assistant | Enabled Ollama thinking for answering only (`OllamaProvider(think=...)`; default stays off, so analysis keys are unchanged). Status is `answered` whenever supported cited claims remain | Verified in the running web container with the working-tree modules copied to /tmp (image not rebuilt): split-of-work question answered in 80 s, citing the two work-plan decisions with a caveat; "Which cloud provider is the system deployed to?" gave `insufficient_evidence` in 101 s |
 
 Checks after S11–S12: the standard-library A selection passed 56 tests; the full suite passed, with 4 PostgreSQL-only skipped. Two real questions are a smoke test, not a quality evaluation; the approved set was not a curated review. The Web UI uses the new code only after the image is rebuilt.
+
+## Addendum, recorded 2026-11-14T00:25:53+00:00 (Europe/London): shorter answer page and prompt v4
+
+| Event | Contributor | Action | Result / evidence |
+| --- | --- | --- | --- |
+| S13 | requester | Rebuilt the image and asked the split-of-work question in the Web UI; reported that the answer page shows too much | Page showed process notes, B notices, snapshot, record counts and a coverage box with the same weight as the claims, and every claim repeated what was missing |
+| S14 | assistant | `review_app/static/workspace.js` and `app.css` (B's files; B review requested): claims and their source titles stay visible with one caveat line; process notes, notices, snapshot, counts and coverage move into a collapsed "How this answer was made". `limitation` now has the form "<model caveat>\n\nAbout this answer: <process notes>"; the page shows everything when the marker is absent | `node --check` passed; the browser verification script was not run (no Playwright browser installed in this environment) |
+| S15 | assistant | Prompt v3 asked for at most 4 one-sentence claims | Real model thought without stopping: about 6,400 and 8,600 tokens before the 5- and 10-minute timeouts. A UI question asked at the same time queued behind it |
+| S16 | assistant | Prompt v4: v2 wording plus "do not repeat what is missing in every claim"; `OllamaProvider(num_predict=...)` added (answers only, 1500 tokens; analysis options and digests unchanged, confirmed by the existing analysis test); trailing space before punctuation removed after label stripping | Real model through `answer_question` with the working-tree modules copied into the container: answered in 61 s with two claims (three parts, A/B/C) and one caveat sentence |
+
+Checks: the standard-library A selection passed 57 tests; the full suite ran 111, all passed, 4 PostgreSQL-only skipped. The Web UI shows these changes only after another image rebuild.

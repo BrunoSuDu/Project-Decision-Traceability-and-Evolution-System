@@ -53,6 +53,7 @@ class AnswerMapping(unittest.TestCase):
         self.assertEqual(result["status"], "answered")
         claim = result["claims"][0]
         self.assertNotIn("E1", claim["text"])
+        self.assertTrue(claim["text"].endswith("checked."))
         self.assertEqual(claim["citations"], [{"candidate_id": "c-ci", "candidate_version": 2,
                                                "review_id": "rev-c-ci", "evidence_id": "ev-ci-msg",
                                                "revision": "a" * 40, "content_digest": "d-ev-ci-msg"}])
@@ -86,6 +87,17 @@ class AnswerMapping(unittest.TestCase):
         result = answers.HistoryAnswerer(fake).answer("How many parts?", context())
         self.assertEqual(result["status"], "answered")
         self.assertIn("Details for A and B are missing.", result["limitation"])
+
+    def test_caveat_comes_first_and_process_notes_follow_the_marker(self):
+        fake = provider({"status": "answered", "limitation": "Details for A and B are missing.",
+                         "claims": [{"text": "The plan has three parts.", "sources": ["D1"]}]})
+        caveat, about = answers.HistoryAnswerer(fake).answer("How many parts?", context())["limitation"].split("\n\n")
+        self.assertEqual(caveat, "Details for A and B are missing.")
+        self.assertTrue(about.startswith(answers.ABOUT_MARKER))
+        self.assertIn("a-answer-prompts-v4", about)
+        fake = provider({"status": "answered", "limitation": None,
+                         "claims": [{"text": "The plan has three parts.", "sources": ["D1"]}]})
+        self.assertTrue(answers.HistoryAnswerer(fake).answer("Parts?", context())["limitation"].startswith(answers.ABOUT_MARKER))
 
     def test_unreadable_reply_fails_instead_of_answering(self):
         fake = FakeProvider(lambda step, prompt: "not json")
@@ -153,6 +165,7 @@ class AnswerPrompt(unittest.TestCase):
         self.assertEqual(sent[0]["messages"][0]["content"], answers.ANSWER_SYSTEM_PROMPT)
         self.assertEqual(sent[0]["format"], answers.ANSWER_SCHEMA)
         self.assertTrue(sent[0]["think"])
+        self.assertEqual(sent[0]["options"]["num_predict"], answers.ANSWER_MAX_TOKENS)
 
 
 if __name__ == "__main__":

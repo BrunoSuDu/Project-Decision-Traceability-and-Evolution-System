@@ -57,3 +57,14 @@ Member-prefixed IDs (A-OF-nn) coexist with OF-01 through OF-25. The nine B entri
 | C-OF-05 | Worker uses ANALYZER_PROVIDER=ollama through A's OllamaProvider, but no real-model run through the worker has happened | Open | Run with an Ollama profile on the demonstration repository; members A/C |
 | C-OF-01a | 2026-10-28 addendum to C-OF-01: `compose.poc.yaml` built and ran on the requester's Windows PC (Docker Desktop 29.8.2); crash/retry/persistence verified in containers | Resolved for the requester's machine; teammate reproduction still open (AC-17) | [Docker evidence](../validation/evidence/2026-10-28-c-docker-run.txt) |
 | C-OF-06 | A's demonstration source `BossCat9099/git-CI-tutorial-LAIA` returned "Repository not found" for member C's account | Open | Member A shares access, or the team agrees on another source; the Docker run used this project's develop history instead |
+
+## Member A entries, 2026-11-13
+
+| ID | Finding | Status | Next evidence / owner |
+| --- | --- | --- | --- |
+| A-OF-10 | Questions returned 503 "answer service not connected": no `AnswerProvider` existed and `task_runtime` passed none | Implemented on `feat/a-answer-provider` (uncommitted at recording): `pipeline/answer_questions.py`, connected when `ANALYZER_PROVIDER=ollama`; scripted-model checks through B's real `answer_question` passed. See the [session](sessions/2026-11-13-a-answer-provider.md) | Run a real model on approved demonstration decisions and record answers; teammate review; member A |
+| A-OF-11 | Answer retrieval ranks approved decisions by shared words only, and provenance (model, `a-answer-prompts-v1`) is carried in `limitation` because B's `AnswerOutput` forbids extra fields | Known limitation, proposed design | Consider embedding similarity (A-OF-05) and a B contract field for answer provenance (B/A agreement) |
+| A-OF-10a | 2026-11-13 addendum to A-OF-10: prompt v2 with thinking answered a real question with valid citations through B's `answer_question`, and refused an unanswerable one | Real-model smoke test passed in the web container; Web UI after image rebuild still to confirm | Rebuild image, repeat in the UI, then evaluate on a deliberately reviewed approved set; member A |
+| A-OF-12 | Integrated analysis with num_ctx 16384 on a 4 GiB GPU / 15 GiB RAM laptop: Ollama's `llama-server` was killed by the Linux OOM killer (about 5.3 GB RSS, 39% CPU offload); retry succeeded after closing other applications. Answers with thinking take 80–100 s | Observed 2026-11-13 | Document memory needs for small machines; consider a smaller num_ctx with a new SOURCE_CONFIG_ID; members A/C |
+| A-OF-13 | The worker container reports `unhealthy` during long model calls, because its heartbeat is written only between units and each unit took more than 120 s on this hardware | Observed 2026-11-13; no restart happens | Member C: heartbeat during long calls or a larger `--max-age` |
+

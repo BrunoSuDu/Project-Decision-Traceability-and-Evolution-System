@@ -117,24 +117,29 @@ class OllamaProvider:
     name = "ollama"
 
     def __init__(self, model=DEFAULT_MODEL, base_url="http://localhost:11434", timeout=300,
-                 num_ctx=8192, seed=42, transport=http_post_json):
+                 num_ctx=8192, seed=42, transport=http_post_json, system_prompt=SYSTEM_PROMPT,
+                 think=False, num_predict=None):
         self.model, self.base_url, self.timeout = model, base_url.rstrip("/"), timeout
         self.num_ctx, self.seed, self.transport = num_ctx, seed, transport
+        self.system_prompt, self.think, self.num_predict = system_prompt, think, num_predict
 
     def describe(self):
         # Numbers are strings so the configuration digest does not depend on float formatting.
-        return {"provider": self.name, "requested_model": self.model,
-                "options": {"temperature": "0", "seed": str(self.seed),
-                            "num_ctx": str(self.num_ctx), "think": "false"}}
+        options = {"temperature": "0", "seed": str(self.seed),
+                   "num_ctx": str(self.num_ctx), "think": "true" if self.think else "false"}
+        if self.num_predict:  # only answers set it, so analysis config digests are unchanged
+            options["num_predict"] = str(self.num_predict)
+        return {"provider": self.name, "requested_model": self.model, "options": options}
 
     def generate(self, step, prompt, schema):
         # Ollama silently drops text beyond num_ctx; refuse instead (about 3 characters per token).
-        if (len(SYSTEM_PROMPT) + len(prompt)) / 3 > self.num_ctx * 0.8:
+        if (len(self.system_prompt) + len(prompt)) / 3 > self.num_ctx * 0.8:
             raise PromptTooLarge(f"A {len(prompt)}-character {step} prompt may not fit num_ctx={self.num_ctx}")
-        body = {"model": self.model, "stream": False, "think": False, "format": schema,
-                "messages": [{"role": "system", "content": SYSTEM_PROMPT},
+        body = {"model": self.model, "stream": False, "think": self.think, "format": schema,
+                "messages": [{"role": "system", "content": self.system_prompt},
                              {"role": "user", "content": prompt}],
-                "options": {"temperature": 0, "seed": self.seed, "num_ctx": self.num_ctx}}
+                "options": {"temperature": 0, "seed": self.seed, "num_ctx": self.num_ctx,
+                            **({"num_predict": self.num_predict} if self.num_predict else {})}}
         reply = self.transport(f"{self.base_url}/api/chat", body, self.timeout)
         if reply.get("error"):
             raise ProviderError(str(reply["error"]))

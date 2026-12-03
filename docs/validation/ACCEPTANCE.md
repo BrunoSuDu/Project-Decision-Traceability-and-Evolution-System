@@ -192,3 +192,17 @@ Requester's Windows PC, Docker Desktop (engine 29.8.2, Compose v5.5.1), `compose
 | AC-09 | Run 1 with a missing source: task Failed with "Branch 'main' was not found in the configured source." |
 
 Not run: Ollama profile, a teammate reproducing the start (AC-17 remains partial).
+
+## A approved-history answer provider, 2026-11-13 (Europe/London)
+
+Recorded in the [A answer-provider session](../memory/sessions/2026-11-13-a-answer-provider.md), working tree on `feat/a-answer-provider` from 8a31bd1, Linux / Python 3.14.10.
+
+| Command | Result |
+| --- | --- |
+| `python3 -S -B -X utf8 -m unittest tests.test_extract_commits tests.test_build_units tests.test_analyze_units tests.test_score_analysis tests.test_answer_questions` | 53 passed, site packages disabled |
+| `<venv>/bin/python -B -X utf8 -m unittest tests.test_a_b_contract tests.test_answer_questions -v` | 15 passed; includes an answer through B's real `answer_question`, citation checks and SQLite storage with a scripted model |
+| `<venv>/bin/python -B -X utf8 -m unittest discover -s tests -t .` | 107 run, all passed, 4 PostgreSQL-only skipped |
+
+This moves AC-06 from "no A provider" to "A provider implemented and passing B's citation checks with a scripted model". It does not establish real-model answer quality, a browser or Docker run, or PostgreSQL behaviour. AC-06 stays open until a real model answers questions on reviewed demonstration decisions.
+
+Addendum, same day: a real-model smoke test (qwen3.5:4b-q4_K_M, num_ctx 16384, GTX 1650 4 GiB, `a-answer-prompts-v2` with thinking) answered one question with two cited claims in 80 s and correctly returned `insufficient_evidence` for an unanswerable question in 101 s. The approved records were chosen at random by the requester, so this shows the path works end to end; it is not an evaluation of answer quality. The first integrated analysis attempt on this hardware was killed by the Linux OOM killer and succeeded on retry; see the session addendum.

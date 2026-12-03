@@ -11,7 +11,7 @@ Owner: member C. Implementation baseline: integrated `develop` at `8cde777` (PR 
 | `worker` | The same application image; `python -m task_runtime worker` | Local branch polling, frozen manifests, serial A analysis, atomic B result/task storage, recovery and retry |
 | `ollama-nvidia` or `ollama-cpu` | `ollama/ollama:0.40.3` | Optional inference service for the real `ollama` provider |
 
-Web and worker share an application image; PostgreSQL is a separate image and container. Web binds to `127.0.0.1:8000`. The database and Ollama have no published host ports. Reviewer identity is declared local/demo identity, not authenticated multi-user access. The approved-history answer provider is not connected.
+Web and worker share an application image; PostgreSQL is a separate image and container. Web binds to `127.0.0.1:8000`. The database and Ollama have no published host ports. Reviewer identity is declared local/demo identity, not authenticated multi-user access. The approved-history answer provider is connected only with `ANALYZER_PROVIDER=ollama`.
 
 ## Configure once
 
@@ -87,7 +87,7 @@ Inspect worker logs when needed:
 docker compose -f compose.poc.yaml logs --tail 100 worker
 ~~~
 
-The Questions screen has a B interface but no real answer provider in this runtime. Empty approved history can be reported without calling AI; real cited answers remain unfinished.
+With `ANALYZER_PROVIDER=ollama`, the Questions screen sends questions to A's answer provider (`pipeline/answer_questions.py`), using the same model, URL, timeout and context size as the analyser. With the scripted provider no answerer is connected and Questions reports that. Empty approved history is reported without calling AI. Real-model answer quality has not been checked (2026-11-13).
 
 ## Stop, resume and update
 

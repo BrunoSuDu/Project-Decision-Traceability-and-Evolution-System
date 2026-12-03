@@ -65,3 +65,8 @@ See [open findings](OPEN_FINDINGS.md), the [work plan](../planning/PLANO_TRABALH
 ## Addendum: member C runtime, 2026-10-28 (Europe/Lisbon)
 
 Member C (role confirmed by the requester) added `task_runtime/`: real `TaskService` for B's Web/API, a fenced serial worker with polling, frozen manifests, per-unit atomic completion via B's `store_analysis(session=...)`, analysis-key reuse, startup recovery and manual retry, plus `compose.poc.yaml` for Web + worker + PostgreSQL. Verified natively on PostgreSQL 16.15 (95/95 tests; end-to-end run with crash recovery); Docker images not yet built. See the [C session](sessions/2026-10-28-c-runtime.md), [runbook](../runbooks/C_RUNTIME.md) and [ADR-0003](../decisions/ADR-0003-c-task-execution.md). The A answer provider and a real-model run through the worker remain open.
+
+## Addendum: member A answer provider, 2026-11-13 (Europe/London)
+
+On the local task branch `feat/a-answer-provider` from develop 8a31bd1 (uncommitted at recording), member A's requester (BossCat9099) directed the addition of `pipeline/answer_questions.py`, A's approved-history answer provider for B's Questions port (FR-06, A-06). `task_runtime` connects it when `ANALYZER_PROVIDER=ollama`; the scripted provider still reports answers as not connected. The full suite ran 107 tests, all passing, with 4 PostgreSQL-only skipped; the A standard-library selection passed 53. Real-model answer quality, browser/Docker runs and teammate review remain open. See the [session](sessions/2026-11-13-a-answer-provider.md) and A-OF-10/A-OF-11.
+

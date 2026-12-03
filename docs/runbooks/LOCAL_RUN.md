@@ -6,7 +6,7 @@ Status, 2026-10-29, implementation baseline `8cde777`: C's task service/worker c
 
 Start with the [runtime guide](C_RUNTIME.md) or the root [quick start](../../README.md#run-abc-with-a-real-model). Configure the ignored `.env` once, build the shared application image with `build web`, pull the selected model before starting the worker, then use `up -d --wait --no-build` with the selected Ollama profile. The same program checkout can be the read-only source (`SOURCE_REPO=.`); the worker reads committed history from `SOURCE_BRANCH=develop`.
 
-The integrated entry point is `python -m task_runtime web`, not the standalone B `demo`/`serve` commands below. Tasks/coverage are connected; real Questions answering is not. Polling checks the local branch on startup and at the configured interval without fetching GitHub. Review candidates against their sources before approval; a completed task is execution coverage, not proof of content quality.
+The integrated entry point is `python -m task_runtime web`, not the standalone B `demo`/`serve` commands below. Tasks/coverage are connected; Questions answering is connected only with `ANALYZER_PROVIDER=ollama` (added 2026-11-13, checked with a scripted model only). Polling checks the local branch on startup and at the configured interval without fetching GitHub. Review candidates against their sources before approval; a completed task is execution coverage, not proof of content quality.
 
 For existing NVIDIA containers, ordinary stop/resume is:
 

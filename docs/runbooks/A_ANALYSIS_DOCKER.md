@@ -64,9 +64,9 @@ Windows bind-mounted output was used without `HOST_UID`/`HOST_GID` in the later 
 docker compose -f compose.analysis.yaml --profile test run --rm --build tests
 ~~~
 
-The test service explicitly selects the extractor, builder, analysis and scorer modules
-(`tests.test_extract_commits`, `tests.test_build_units`, `tests.test_analyze_units` and
-`tests.test_score_analysis`). They use only the standard library and scripted providers;
+The test service explicitly selects the extractor, builder, analysis, scorer and answer modules
+(`tests.test_extract_commits`, `tests.test_build_units`, `tests.test_analyze_units`,
+`tests.test_score_analysis` and `tests.test_answer_questions`). They use only the standard library and scripted providers;
 no Ollama container is started. Selecting these modules keeps A's image independent of
 the Web/database dependencies required by B's tests after the branches are combined.
 
@@ -74,7 +74,7 @@ With Python and Git installed, run the same checks from the repository root with
 loading installed third-party packages:
 
 ~~~sh
-python -S -B -X utf8 -m unittest -v tests.test_extract_commits tests.test_build_units tests.test_analyze_units tests.test_score_analysis
+python -S -B -X utf8 -m unittest -v tests.test_extract_commits tests.test_build_units tests.test_analyze_units tests.test_score_analysis tests.test_answer_questions
 ~~~
 
 For the complete merged development suite, install the root development dependencies

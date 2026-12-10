@@ -6,11 +6,15 @@ default and on PostgreSQL when B's owned runner sets IACD_TEST_POSTGRES_URL.
 """
 
 import json
+import logging
 import shutil
 import subprocess
 import tempfile
+import threading
+import time
 import unittest
 from dataclasses import replace
+from datetime import datetime, timezone
 from pathlib import Path
 
 from fastapi.testclient import TestClient
@@ -261,6 +265,114 @@ class RuntimeTests(unittest.TestCase):
     def test_runtime_schema_is_additive_and_reinitializes(self):
         self.assertEqual(initialize_runtime(self.engine), "verified")
 
+    # ---- Kubernetes source mode: a bare single-branch clone, as k8s/source-sync.sh makes ----
+    def test_bare_single_branch_clone_is_a_valid_source(self):
+        bare = self.tmp / "repo.git"
+        subprocess.run(["git", "clone", "--quiet", "--bare", "--single-branch", "--branch", "main",
+                        str(self.repo), str(bare)], check=True, capture_output=True)
+        worker = Worker(self.engine, replace(self.config, repo_path=str(bare)), CountingProvider())
+        self.assertEqual(worker.poll_once(), "queued")
+        self.assertEqual(worker.run_once(), "Completed")
+        detail = self.service.list(5, None)["items"][0]
+        self.assertEqual(detail["target_revision"], self.git("rev-parse", "HEAD"))
+        self.assertEqual(self.count(AnalysisRun), 3)
+        # The source-fetch sidecar's update: the same fetch into the bare copy; polling sees the new head.
+        head = self.commit("lib.py", "VALUE = 1\n", "feat: add a library module")
+        subprocess.run(["git", "-C", str(bare), "fetch", "--quiet", "origin", "+refs/heads/main:refs/heads/main"],
+                       check=True, capture_output=True)
+        self.assertEqual(worker.poll_once(), "queued")
+        self.assertEqual(worker.run_once(), "Completed")
+        self.assertEqual(self.service.list(5, None)["items"][0]["target_revision"], head)
+        self.assertEqual(self.count(AnalysisRun), 4)  # only the new unit was analysed
+
+    # ---- A-OF-13: a slow model call must not look like a dead worker; a stuck worker must ----
+    def heartbeat_worker(self, provider):
+        beat = self.tmp / "heartbeat"
+        config = replace(self.config, heartbeat_path=str(beat), heartbeat_interval=0.02)
+        return Worker(self.engine, config, provider), beat
+
+    @staticmethod
+    def fresh(beat, max_age=5):
+        """True when the file holds a valid, recent heartbeat, as the healthcheck reads it."""
+        try:
+            stamp = datetime.fromisoformat(beat.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return False
+        return (datetime.now(timezone.utc) - stamp).total_seconds() <= max_age
+
+    @staticmethod
+    def eventually(condition, seconds=3.0):
+        deadline = time.monotonic() + seconds
+        while time.monotonic() < deadline:
+            if condition():
+                return True
+            time.sleep(0.01)
+        return condition()
+
+    def test_heartbeat_is_refreshed_during_a_slow_model_call(self):
+        seen = []
+        test = self
+
+        class SlowProvider(CountingProvider):
+            def generate(self, step, prompt, schema):
+                if step == "group" and not seen:
+                    beat.write_text("stale", encoding="utf-8")  # the main loop writes nothing during the call
+                    seen.append(test.eventually(lambda: test.fresh(beat)))
+                return super().generate(step, prompt, schema)
+
+        worker, beat = self.heartbeat_worker(SlowProvider())
+        # On Windows, os.replace fails while this test has the file open for reading; the worker
+        # logs a warning and succeeds on the next beat. Keep that expected warning out of the output.
+        logger = logging.getLogger("task_runtime.worker")
+        self.addCleanup(logger.setLevel, logger.level)
+        logger.setLevel(logging.ERROR)
+        stop = worker.start_heartbeat()
+        try:
+            self.sync()
+            self.assertEqual(worker.run_once(), "Completed")
+        finally:
+            stop()
+        self.assertEqual(seen, [True])  # the thread replaced "stale" with a valid timestamp
+
+    def test_heartbeat_ages_when_no_model_call_is_running(self):
+        worker, beat = self.heartbeat_worker(CountingProvider())
+        stop = worker.start_heartbeat()
+        try:
+            beat.write_text("stale", encoding="utf-8")
+            time.sleep(0.3)  # about 15 intervals with a main loop that is stuck outside a model call
+            self.assertEqual(beat.read_text(encoding="utf-8"), "stale")
+        finally:
+            stop()
+
+    def test_heartbeat_stops_when_a_model_call_outlives_its_budget(self):
+        seen = []
+
+        class HangingProvider(CountingProvider):
+            def generate(self, step, prompt, schema):
+                if step == "group" and not seen:
+                    time.sleep(0.4)  # longer than the 0.2 s budget below
+                    beat.write_text("stale", encoding="utf-8")
+                    time.sleep(0.3)
+                    seen.append(beat.read_text(encoding="utf-8"))
+                return super().generate(step, prompt, schema)
+
+        worker, beat = self.heartbeat_worker(HangingProvider())
+        worker.provider.budget = 0.2
+        stop = worker.start_heartbeat()
+        try:
+            self.sync()
+            self.assertEqual(worker.run_once(), "Completed")
+        finally:
+            stop()
+        self.assertEqual(seen, ["stale"])
+
+    def test_run_forever_writes_a_heartbeat_and_stops_its_thread(self):
+        worker, beat = self.heartbeat_worker(CountingProvider())
+        worker.stopping = True  # as after SIGTERM: the loop ends at once
+        worker.run_forever()
+        self.assertTrue(self.fresh(beat))
+        self.assertFalse(any(t.name == "worker-heartbeat" and t.is_alive() for t in threading.enumerate()))
+
 
 class ConfigurationTests(unittest.TestCase):
     """NFR-06: the same code runs with two supported configurations, set outside the code."""
@@ -284,6 +396,22 @@ class ConfigurationTests(unittest.TestCase):
         with mock.patch.dict(os.environ, {**docker, "ANALYZER_PROVIDER": "gpt"}, clear=True):
             with self.assertRaises(RuntimeError):
                 RuntimeConfig.from_env()
+
+    def test_heartbeat_interval_is_operational_only(self):
+        import os
+        from unittest import mock
+        base = {"DATABASE_URL": "sqlite://", "SOURCE_REPO_PATH": "/repo"}
+        with mock.patch.dict(os.environ, base, clear=True):
+            default = RuntimeConfig.from_env()
+        with mock.patch.dict(os.environ, {**base, "WORKER_HEARTBEAT_SECONDS": "5"}, clear=True):
+            tuned = RuntimeConfig.from_env()
+        self.assertEqual((default.heartbeat_interval, tuned.heartbeat_interval), (15, 5))
+        self.assertEqual(default.config_digest, tuned.config_digest)  # no new analysis keys
+        with mock.patch.dict(os.environ, {**base, "WORKER_HEARTBEAT_SECONDS": "0"}, clear=True):
+            with self.assertRaises(RuntimeError):
+                RuntimeConfig.from_env()
+        with self.assertRaises(RuntimeError):
+            replace(default, heartbeat_interval=0)
 
 
 if __name__ == "__main__":

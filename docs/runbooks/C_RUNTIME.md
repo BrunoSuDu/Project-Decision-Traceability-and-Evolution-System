@@ -138,6 +138,8 @@ Task states are `Queued -> Running -> Completed | Failed`. Completed units commi
 
 The current worker heartbeat is refreshed between outer-loop iterations, not during a whole analysis task. A long task can therefore exceed the healthcheck's 120-second age limit while still processing. Inspect task progress and logs as well as container health; the `unhealthy` label does not itself mark the task Failed. Improving heartbeat coverage remains implementation work.
 
+Update, 2026-12-05, on `feat/k8s-deployment` (uncommitted when recorded): the worker now also refreshes the heartbeat before each unit and, from a background thread, during a model call for at most `ANALYZER_TIMEOUT` plus 60 s (A-OF-13a/A-OF-13b, [ADR-0004](../decisions/ADR-0004-kubernetes-deployment.md)). A long real-model task should therefore stay `healthy`; this has not yet been re-run with a real model under Compose.
+
 ### Context changes after a failure
 
 A estimates prompt size before sending it. On this project's `8cde777` history, context 8192 refused a roughly 20,749-character file prompt. Context 16384 allowed the later 20-unit run to finish. Larger contexts require more memory and do not solve arbitrary input sizes; automatic long-file chunking is not implemented.

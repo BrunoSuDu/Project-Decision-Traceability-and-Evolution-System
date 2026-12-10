@@ -46,12 +46,15 @@ class RuntimeConfig:
     scripted_delay: float = 0.0
     worker_id: str = "worker-1"
     heartbeat_path: str | None = None
+    heartbeat_interval: float = 15.0  # seconds between heartbeat writes, also during long model calls
 
     def __post_init__(self):
         if not REFERENCE.fullmatch(self.config_reference):
             raise RuntimeError("SOURCE_CONFIG_ID must use 1-128 letters, digits or _.:-")
         if self.provider not in PROVIDERS:
             raise RuntimeError(f"ANALYZER_PROVIDER must be one of {sorted(PROVIDERS)}")
+        if not self.heartbeat_interval > 0:
+            raise RuntimeError("WORKER_HEARTBEAT_SECONDS must be positive")
 
     @classmethod
     def from_env(cls):
@@ -78,6 +81,7 @@ class RuntimeConfig:
             scripted_delay=float(_env("ANALYZER_SCRIPTED_DELAY", "0")),
             worker_id=_env("WORKER_ID", "worker-1"),
             heartbeat_path=_env("WORKER_HEARTBEAT_PATH"),
+            heartbeat_interval=_int("WORKER_HEARTBEAT_SECONDS", 15, 1),
         )
 
     @property

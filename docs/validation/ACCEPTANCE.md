@@ -206,3 +206,18 @@ Recorded in the [A answer-provider session](../memory/sessions/2026-11-13-a-answ
 This moves AC-06 from "no A provider" to "A provider implemented and passing B's citation checks with a scripted model". It does not establish real-model answer quality, a browser or Docker run, or PostgreSQL behaviour. AC-06 stays open until a real model answers questions on reviewed demonstration decisions.
 
 Addendum, same day: a real-model smoke test (qwen3.5:4b-q4_K_M, num_ctx 16384, GTX 1650 4 GiB, `a-answer-prompts-v2` with thinking) answered one question with two cited claims in 80 s and correctly returned `insufficient_evidence` for an unanswerable question in 101 s. The approved records were chosen at random by the requester, so this shows the path works end to end; it is not an evaluation of answer quality. The first integrated analysis attempt on this hardware was killed by the Linux OOM killer and succeeded on retry; see the session addendum.
+
+## Kubernetes (minikube) deployment, 2026-12-05 (Europe/London)
+
+Requester's Windows 11 PC, minikube v1.39.0 (docker driver, Kubernetes v1.37.0), kubectl v1.37.3; `k8s/` on `feat/k8s-deployment` (develop 8d9520a plus uncommitted changes) through a git-ignored overlay. Source: `https://github.com/octocat/Hello-World.git`, `master` at 7fd1a60 (3 units). Scripted provider, so candidates are synthetic. See [ADR-0004](../decisions/ADR-0004-kubernetes-deployment.md) and the [session](../memory/sessions/2026-12-05-k8s-deployment.md).
+
+| AC link | Observed in the cluster |
+| --- | --- |
+| AC-17 (partial) | `kubectl apply -k` started `db` (StatefulSet + PVC), 2 `web` pods and the `worker` pod; the init container cloned the branch; the worker detected it and completed 3/3 units; `/health` reported PostgreSQL through a port-forward |
+| AC-13 | Worker pod force-deleted during a Running task -> the replacement logged "Recovered 1 interrupted task(s) as Failed"; retry through the API completed 3/3; attempt 1 kept its Interrupted error |
+| AC-11 / NFR-01 | `db-0` deleted and recreated on the same PVC; candidates, tasks and runs unchanged (6, 3, 6) |
+| A-OF-13 | 150 s scripted units: 0 worker restarts after 210 s, heartbeat 1.2 s old, no Unhealthy events |
+
+Not run: the private project repository with a token, a new commit picked up by the fetch sidecar (AC-08), a real model (OF-27), another member's reproduction (AC-17 remains partial).
+
+Re-verification after an independent review, same day: image `iacd-runtime:k8s` with the revised heartbeat (bounded to model calls), sync script and manifests. All pods Running with 0 restarts; an idle worker pod stopped in 1.9 s (the previous sidecar ignored SIGTERM and waited for the grace period); 150 s scripted calls ran 230 s with 0 restarts and a 6.5 s-old heartbeat; a worker replaced during a running call recovered the task as Failed and a retry completed 3/3 (AC-13 again). Unit tests: 117 run, all passed, 4 skipped. Details in [ADR-0004](../decisions/ADR-0004-kubernetes-deployment.md#review-and-revision-2026-12-05).

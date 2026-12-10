@@ -96,8 +96,9 @@ def main(argv=None):
             print(json.dumps({"result": worker.run_once()}))
             return 0
 
-        def stop(signum, _frame):
-            logging.getLogger("task_runtime").info("Signal %s received; stopping after the current unit", signum)
+        def stop(_signum, _frame):
+            # Only set a flag: logging here could re-enter a stream write the main thread is doing.
+            # The worker finishes the current unit, then logs that it stopped.
             worker.stopping = True
         signal.signal(signal.SIGTERM, stop)
         signal.signal(signal.SIGINT, stop)

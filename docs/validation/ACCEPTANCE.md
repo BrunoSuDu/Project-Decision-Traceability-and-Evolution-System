@@ -206,3 +206,16 @@ Recorded in the [A answer-provider session](../memory/sessions/2026-11-13-a-answ
 This moves AC-06 from "no A provider" to "A provider implemented and passing B's citation checks with a scripted model". It does not establish real-model answer quality, a browser or Docker run, or PostgreSQL behaviour. AC-06 stays open until a real model answers questions on reviewed demonstration decisions.
 
 Addendum, same day: a real-model smoke test (qwen3.5:4b-q4_K_M, num_ctx 16384, GTX 1650 4 GiB, `a-answer-prompts-v2` with thinking) answered one question with two cited claims in 80 s and correctly returned `insufficient_evidence` for an unanswerable question in 101 s. The approved records were chosen at random by the requester, so this shows the path works end to end; it is not an evaluation of answer quality. The first integrated analysis attempt on this hardware was killed by the Linux OOM killer and succeeded on retry; see the session addendum.
+
+## B timeline graph, 2026-12-11 (Europe/London)
+
+Recorded in the [timeline graph session](../memory/sessions/2026-12-11-timeline-graph.md), worktree on `feat/timeline-graph` from develop 8d9520a, Windows / Python 3.10.11, SQLite. The graph extends AC-07 (FR-07) with the files each approved record's evidence names and the links between records that share them; see [contract 6.2](../architecture/B_DATA_AND_API_CONTRACT.md#62-timeline-graph).
+
+| Command | Result |
+| --- | --- |
+| `.venv/Scripts/python.exe -B -X utf8 -m unittest tests.test_timeline_graph -v` | 3 passed: approved-only order with undated last, files from diff/document evidence including a rename's old path, shared-file and same-change-set links, the common-file rule, truncation and limit validation, no common files for small histories |
+| `.venv/Scripts/python.exe -B -X utf8 scripts/verify_workspace_browser.py` | Passed with no JavaScript errors in headless Chrome over synthetic data: three graph nodes with the undated one last, selection by click and by keyboard opens the record's detail, no page overflow at 390 px, graph hidden outside the Timeline view |
+| `.venv/Scripts/python.exe -B -X utf8 scripts/export_b_contracts.py` | `b-api.openapi.json` regenerated with the new operation |
+| `.venv/Scripts/python.exe -B -X utf8 -m unittest discover -s tests -t .` | 114 run, all passed, 4 PostgreSQL-only skipped |
+
+Also observed, not a scripted check: the Web view over a scratch copy of the local manual A run's review database (this repository's own history; 5 approved and 2 rejected records, reviewed 2026-10-28) showed 6 links once README.md, OPEN_FINDINGS.md and PROJECT_STATE.md (named by all 5) were set aside; hovering a link listed its shared files and selecting a record opened its detail. Not run: PostgreSQL, Docker or Kubernetes, more than a handful of records, and a teammate's review of the design.

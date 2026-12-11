@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="/static/app.css">
   <script src="/static/app.js" defer></script>
   <script src="/static/workspace.js" defer></script>
+  <script src="/static/timeline-graph.js" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
@@ -38,6 +39,20 @@
         <div class="summary-note"><span id="analysis-summary">Loading saved records…</span><span>Original proposals remain preserved.</span></div>
       </section>
       <div class="notice" id="notice" role="status" hidden><span id="notice-text"></span><div class="notice-actions"><button id="retry-action" hidden>Retry same action</button><button id="reload-action" hidden>Reload latest</button></div></div>
+      <section id="timeline-graph" class="graph-panel" aria-labelledby="graph-title" hidden>
+        <div class="graph-header">
+          <div><h2 id="graph-title">Decision map</h2><p id="graph-summary">Loading approved records…</p></div>
+          <div class="graph-legend" aria-label="Legend">
+            <span><svg width="14" height="14" aria-hidden="true"><circle cx="7" cy="7" r="5" class="g-dot documented"/></svg>Documented reason</span>
+            <span><svg width="14" height="14" aria-hidden="true"><circle cx="7" cy="7" r="5" class="g-dot reviewer_supplied"/></svg>Reviewer-supplied reason</span>
+            <span><svg width="14" height="14" aria-hidden="true"><circle cx="7" cy="7" r="5" class="g-dot unknown"/></svg>Unknown reason</span>
+            <span><svg width="24" height="12" aria-hidden="true"><path d="M3 11 A9 8 0 0 1 21 11" class="g-arc active" stroke-width="2.5"/></svg>Same evidence files, width = count</span>
+          </div>
+        </div>
+        <div class="graph-scroll"><div id="graph-canvas"></div></div>
+        <p id="graph-status" class="graph-status" aria-live="polite"></p>
+        <div id="graph-notes" class="graph-notes"></div>
+      </section>
       <section class="workbench" aria-label="Candidate review workspace">
         <aside class="queue">
           <div class="queue-header"><h2 id="queue-title">Review inbox</h2><button id="refresh" class="icon-button" aria-label="Refresh saved records" title="Refresh saved records">↻</button></div>

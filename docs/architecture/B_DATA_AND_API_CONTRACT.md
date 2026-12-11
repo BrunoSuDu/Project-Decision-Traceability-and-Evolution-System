@@ -241,6 +241,7 @@ Worker/storage operations are in-process/shared-code contracts, not unauthentica
 | `POST /api/v1/candidates/{id}/reviews` | Expected version, mutation ID, action, content -> committed review/projection | B; state/version/mutation conflict -> 409 |
 | `GET /api/v1/history` | Bounded query -> approved record versions only | B; shared approved filter with A/timeline |
 | `GET /api/v1/timeline` | -> approved source-time entries, separate review time and coverage | B; known times ascending, undated last, candidate ID as tie-breaker |
+| `GET /api/v1/timeline/graph` | Optional `limit` (default 100, maximum 200) -> approved records in timeline order with their evidence files, shared-file links, common files and notices | B; same order and approved filter as the timeline; out-of-range limit -> 400; `truncated` when more approved records exist ([6.2](#62-timeline-graph)) |
 | `GET /api/v1/tasks` and `GET /api/v1/tasks/{id}` | -> actual task states, attempts, unit progress and errors | C lifecycle; B API/rendering |
 | `POST /api/v1/tasks/sync` | Request ID and agreed configured-source reference -> queued/active/unchanged/retry-required outcome | C; 202 for queued/active task, 200 unchanged/retry-required; no arbitrary source-range product feature |
 | `POST /api/v1/tasks/{id}/retry` | Expected task version and request ID -> requeued failed task | C; wrong state/version -> 409; retain prior attempts |
@@ -260,6 +261,17 @@ B obtains approved records with exact candidate/review versions and coverage fro
 B validates citation membership/version; A remains responsible for whether the evidence supports the wording. A valid record ID alone does not prove semantic support. Unknown/rejected/pending citations cause an explicit invalid-answer result rather than being shown as approved evidence. An answer without usable support says insufficient approved evidence.
 
 Display the context's observation time and full coverage even if some information is unavailable. If coverage changes during generation, include a context-changed notice instead of silently presenting it as current. No conversation memory, vector database, persisted answer history or additional queue is required by this proposal.
+
+### 6.2. Timeline graph
+
+Added 2026-12-11 on the task branch `feat/timeline-graph` (proposed design; team acceptance pending). The graph is a projection of the same approved records as the timeline; it stores nothing new.
+
+- **Nodes.** Each approved record carries the timeline fields (source time, review time, `time_basis`, reason status), its `change_set_id`, `commit_count` and `files`: the repository paths named by the `diff` and `document` evidence of its change set, including a rename's `old_path`. Commit messages and discussion exports name no file. A path is listed whatever the evidence's availability, because the locator is known even when content was skipped or truncated.
+- **Links.** Two records are linked when their files share at least one path that is not a common file, or when they come from the same change set (`same_change_set`). `shared_files` lists the shared paths. A link records that the evidence names the same file; it does not establish that one decision caused, refined or replaced the other, and the response's `link_notice` says so.
+- **Common files.** A path named by at least `max(3, ceil(0.8 * n))` of the `n` returned records is listed in `common_files` with its count and is not used for links. Without this rule, files that every change updates (in this repository README.md and the memory files) would link every pair of records.
+- **Bounds.** Records come in timeline order up to `limit`; `approved_total` and `truncated` report what was left out. There is no cursor, because links need the whole returned set.
+
+The Web view lays the records out at equal spacing within a day, marks the days between dated groups, puts undated records after a separator and groups files by their first two directory levels (at most 12 rows, the rest folded into "Other folders"). Equal spacing is deliberate: source time is not a verified decision date, so exact intervals would suggest precision the data does not have.
 
 ## 7. Labelled synthetic contract examples
 

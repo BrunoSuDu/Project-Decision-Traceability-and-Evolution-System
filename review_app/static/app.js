@@ -95,6 +95,7 @@ async function select(id, force = false) {
     if (token !== state.loadToken) return;
     state.current = data; state.dirty = false; state.uncertain = null;
     notice(""); renderList(); renderDetail();
+    if (state.view === "timeline" && typeof renderGraph === "function") renderGraph();
   } catch (error) { notice(error.message, true); }
 }
 function disclosure(title, content, open = false) {
@@ -240,6 +241,8 @@ async function changeView(view, filter = "pending") {
   $("#breadcrumb").textContent = $("#queue-title").textContent = view === "review" ? "Review inbox" : titles[view];
   $("#filters").hidden = history || timeline;
   $(".workbench").hidden = auxiliary;
+  $("#timeline-graph").hidden = !timeline;
+  if (timeline) loadGraph();
   $("#questions-panel").hidden = view !== "questions";
   $("#tasks-panel").hidden = view !== "tasks";
   document.querySelectorAll("[data-state]").forEach((button) => { const active = button.dataset.state === filter; button.classList.toggle("selected", active); button.setAttribute("aria-pressed", String(active)); });

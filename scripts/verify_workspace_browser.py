@@ -1,9 +1,10 @@
-"""Browser checks for timeline, questions and C ports with labelled test adapters."""
+"""Browser checks for timeline and its graph, questions and C ports with labelled test adapters."""
 
 from contextlib import contextmanager
 import copy
 import json
 from pathlib import Path
+import re
 import socket
 import sys
 import tempfile
@@ -83,8 +84,26 @@ def main():
                     expect(page.locator("#candidate-list .candidate-card")).to_have_count(3)
                     expect(page.locator("#candidate-list .candidate-card").last).to_contain_text("Source: Unknown")
                     expect(page.locator("#candidate-list .candidate-card").first).to_contain_text("Reviewed:")
+                    graph = page.locator("#timeline-graph")
+                    expect(graph).to_be_visible()
+                    expect(graph.locator("[data-node]")).to_have_count(3)
+                    expect(page.locator("#graph-summary")).to_contain_text("3 approved records · 0 links · 2 folders")
+                    expect(graph.locator("[data-node]").last).to_have_attribute("aria-label", re.compile("Source time Unknown"))
+                    expect(page.locator("#graph-notes")).to_contain_text("not a verified decision date")
+                    graph.locator("[data-node]").nth(1).click()
+                    expect(page.locator("#detail h2")).to_have_text("Keep approved decisions in persistent storage")
+                    expect(graph.locator("[data-node]").nth(1)).to_have_attribute("aria-pressed", "true")
+                    graph.locator("[data-node]").first.focus()
+                    page.keyboard.press("Enter")
+                    expect(page.locator("#detail h2")).to_have_text("Run repository imports in a background worker")
+                    expect(graph.locator("[data-node]").first).to_be_focused()
                     page.screenshot(path=str(output / "timeline-desktop.png"), full_page=True)
+                    page.set_viewport_size({"width": 390, "height": 844})
+                    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), "Timeline graph mobile overflow"
+                    page.screenshot(path=str(output / "timeline-mobile.png"), full_page=True)
+                    page.set_viewport_size({"width": 1500, "height": 1100})
                     page.locator("#nav-questions").click()
+                    expect(page.locator("#timeline-graph")).to_be_hidden()
                     page.locator("#question-text").fill("Why was this changed?")
                     page.locator("#ask-question").click()
                     expect(page.locator("#question-result")).to_contain_text("Synthetic adapter response; no AI was called.")
@@ -153,7 +172,7 @@ def main():
                     expect(page.locator("#question-result")).to_contain_text("answer service is not connected")
                     page.close()
                 assert not errors, errors
-                print(json.dumps({"passed": ["approved timeline with undated last", "cited synthetic answer", "invalid reference rejected", "four synthetic task states", "unknown coverage", "task lost-response retry", "failed attempt retained", "configured sync", "unconnected A/C states", "desktop/mobile layout"], "javascript_errors": errors}))
+                print(json.dumps({"passed": ["approved timeline with undated last", "timeline graph selection and keyboard", "cited synthetic answer", "invalid reference rejected", "four synthetic task states", "unknown coverage", "task lost-response retry", "failed attempt retained", "configured sync", "unconnected A/C states", "desktop/mobile layout"], "javascript_errors": errors}))
             finally:
                 browser.close()
 

@@ -46,6 +46,10 @@ STRUCTURED_FIELDS = (
     "error_code",
     "error_type",
     "recovered_count",
+    "document_path",
+    "document_revision",
+    "chunk_count",
+    "reason",
 )
 
 # Fields mirrored to the background heartbeat thread while a model call runs.

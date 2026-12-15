@@ -232,3 +232,32 @@ The later real run used this project's local `develop` at `8cde777`, PostgreSQL 
 Remaining limits include one host/worker, JSON-frozen plans intended for small histories, no automatic remote fetch, global pending-review counts across configurations, incomplete full-system backup and real answering, and misleading UI wording for scripted tasks that says no real worker ran. Candidate quality still needs work: source quotations can exist without explaining a reason, proposals/open issues can be overstated as adopted decisions, and administrative/merge changes can create noisy duplicates. Group/source timestamps are not verified decision dates. Overall PoC acceptance and team approval of the proposed ADRs remain separate.
 
 Developer checks use `python -B -m unittest tests.test_c_runtime -v` or the full suite in [local operation](LOCAL_RUN.md); their results have the environment/revision scope recorded in the acceptance plan.
+
+## Selected versioned documents (`SOURCE_DOCUMENTS`), 2026-12-15
+
+Optional feature (disabled by default) implemented on `feat/document-import` (see [ADR-0007](../decisions/ADR-0007-selected-documents.md)). When `SOURCE_DOCUMENTS` is empty, behaviour and configuration digests are unchanged.
+
+### Configure `SOURCE_DOCUMENTS`
+
+Set `SOURCE_DOCUMENTS` in `.env` (for `compose.poc.yaml`) or `k8s/config.env` (for Kubernetes) as a comma-separated list of repository-relative POSIX paths (at most 20 paths), for example:
+
+~~~dotenv
+SOURCE_DOCUMENTS=docs/decisions/ADR-0001-web-worker-separation.md,docs/decisions/ADR-0003-c-task-execution.md
+~~~
+
+- Both `web` and `worker` must receive the same `SOURCE_DOCUMENTS` value because `web` uses `config_digest` to report coverage. Recreate both services after editing `.env` (`docker compose -f compose.poc.yaml --profile nvidia up -d --wait --no-build web worker`).
+- Path order does not affect `config_digest`. Absolute paths, drive letters, backslashes, leading `:`, `..`/`.`/empty segments, wildcards (`*`, `?`, `[`), duplicates and lists over 20 paths are rejected at startup.
+- Documents are read strictly from the frozen Git revision (never the working tree) and attributed to each file's last-modifying commit, so unrelated new commits do not re-analyse unchanged documents. Adding a document changes `config_digest` so polling automatically queues a sync while reusing all previously completed commit and document units.
+- A selected path that cannot be imported (`not_found`, `not_a_regular_file`, `not_text`, `empty`, or `too_large` over 60,000 characters) does not fail the task; it is logged as a `document_not_imported` WARNING and surfaced in the **Tasks & coverage** notices.
+
+### Selection guidance
+
+- **Prefer** authored decision records such as ADRs (`docs/decisions/ADR-*.md`) or concise architecture documents that explicitly record choices made and their rationale.
+- **Avoid** selecting session records (`docs/memory/sessions/`), refreshed memory summaries (`PROJECT_STATE.md`), templates (`TEMPLATE.md`), diagnostic runbooks, AI-generated candidate/answer outputs or internal task logs. Selecting generated or operational notes introduces noise and risks circular citations (`AGENTS.md`).
+
+### Known limitations
+
+- Modifying a selected document updates its last-modifying commit, causing it to be re-analysed and potentially propose similar candidates again (no automatic supersession).
+- The same decision may be proposed both by a commit unit (that added or edited the document) and by the selected-document unit; reviewers resolve duplicates during Review.
+- Verified line numbers and verbatim reason quotes prove only that the cited passage exists at that revision, not that the AI's judgement about whether it is a decision or a reason is correct.
+- Standalone chat/discussion exports, PDF/Word parsing and browser uploads are not supported; curate discussions into a committed Markdown document if needed.

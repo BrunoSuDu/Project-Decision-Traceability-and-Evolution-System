@@ -10,6 +10,53 @@ from .logging_setup import validate_log_format, validate_log_level
 
 PROVIDERS = {"ollama", "scripted"}
 REFERENCE = re.compile(r"^[A-Za-z0-9_.:-]{1,128}$")
+DRIVE_PREFIX = re.compile(r"^[A-Za-z]:")
+MAX_SOURCE_DOCUMENTS = 20
+
+
+def validate_documents(values):
+    """Validate and sort explicitly selected repository-relative document paths."""
+    if isinstance(values, str):
+        raise RuntimeError("SOURCE_DOCUMENTS must be a sequence of relative paths, not a string")
+    cleaned = []
+    seen = set()
+    for raw in values:
+        if not isinstance(raw, str):
+            raise RuntimeError("SOURCE_DOCUMENTS entries must be strings")
+        path = raw.strip()
+        if not path:
+            continue
+        if "\\" in path:
+            raise RuntimeError(f"SOURCE_DOCUMENTS path must use '/' rather than backslashes: {path}")
+        if path.startswith(":"):
+            raise RuntimeError(f"SOURCE_DOCUMENTS path cannot start with ':': {path}")
+        if DRIVE_PREFIX.match(path):
+            raise RuntimeError(f"SOURCE_DOCUMENTS path cannot include a drive letter: {path}")
+        if path.startswith("/") or os.path.isabs(path):
+            raise RuntimeError(f"SOURCE_DOCUMENTS path must be relative to the repository root: {path}")
+        if any(ch in path for ch in "*?["):
+            raise RuntimeError(f"SOURCE_DOCUMENTS does not allow wildcards (*, ?, [): {path}")
+        if any(ch in path for ch in "\x00\r\n"):
+            raise RuntimeError(f"SOURCE_DOCUMENTS path contains invalid control characters: {path!r}")
+        segments = path.split("/")
+        if any(seg in ("", ".", "..") for seg in segments):
+            raise RuntimeError(
+                f"SOURCE_DOCUMENTS path must be a normalized relative path without '..', '.' or empty segments: {path}"
+            )
+        if path in seen:
+            raise RuntimeError(f"SOURCE_DOCUMENTS contains duplicate path: {path}")
+        seen.add(path)
+        cleaned.append(path)
+    if len(cleaned) > MAX_SOURCE_DOCUMENTS:
+        raise RuntimeError(f"SOURCE_DOCUMENTS allows at most {MAX_SOURCE_DOCUMENTS} paths (got {len(cleaned)})")
+    return tuple(sorted(cleaned))
+
+
+def parse_documents(raw):
+    """Parse a comma-separated SOURCE_DOCUMENTS environment value."""
+    if not raw:
+        return ()
+    return validate_documents(part for part in raw.split(",") if part.strip())
 
 
 def _env(name, default=None):
@@ -51,6 +98,7 @@ class RuntimeConfig:
     heartbeat_interval: float = 15.0  # seconds between heartbeat writes, also during long model calls
     log_format: str = "text"
     log_level: str = "INFO"
+    documents: tuple[str, ...] = ()
 
     def __post_init__(self):
         if not REFERENCE.fullmatch(self.config_reference):
@@ -61,6 +109,7 @@ class RuntimeConfig:
             raise RuntimeError("WORKER_HEARTBEAT_SECONDS must be positive")
         object.__setattr__(self, "log_format", validate_log_format(self.log_format))
         object.__setattr__(self, "log_level", validate_log_level(self.log_level))
+        object.__setattr__(self, "documents", validate_documents(self.documents))
 
     @classmethod
     def from_env(cls):
@@ -90,6 +139,7 @@ class RuntimeConfig:
             heartbeat_interval=_int("WORKER_HEARTBEAT_SECONDS", 15, 1),
             log_format=_env("LOG_FORMAT", "text"),
             log_level=_env("LOG_LEVEL", "INFO"),
+            documents=parse_documents(_env("SOURCE_DOCUMENTS")),
         )
 
     @property
@@ -104,6 +154,8 @@ class RuntimeConfig:
                     "synthetic": self.synthetic}
         if self.provider == "ollama":
             settings.update({"model": self.model, "num_ctx": self.num_ctx})
+        if self.documents:
+            settings["documents"] = list(self.documents)
         return settings
 
     @property

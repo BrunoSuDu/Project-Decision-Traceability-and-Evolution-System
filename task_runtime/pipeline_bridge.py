@@ -14,6 +14,7 @@ if str(PIPELINE) not in sys.path:
 import analyze_units  # noqa: E402
 import build_units  # noqa: E402
 import extract_commits  # noqa: E402
+import extract_documents  # noqa: E402
 
 FULL_REVISION = re.compile(r"^[a-f0-9]{40}$|^[a-f0-9]{64}$")
 
@@ -50,23 +51,28 @@ def build_plan(config, target_revision):
                                                extract_commits.DEFAULT_SKIP_DIFF)
     if exported["head_revision"] != target_revision:
         raise SourceError("The extracted history does not end at the frozen revision.")
+    documents = None
+    if config.documents:
+        try:
+            documents = extract_documents.extract_documents(Path(config.repo_path), target_revision,
+                                                            config.documents)
+        except extract_documents.GitError as exc:
+            raise SourceError("Selected documents could not be extracted at the frozen revision.") from exc
     return build_units.build_units(exported, config.repo_id,
                                    parser=build_units.ReferenceParser(config.github_repo),
-                                   synthetic=config.synthetic)
+                                   synthetic=config.synthetic, documents=documents)
 
 
-def requested_configuration(provider, units_doc):
+def requested_configuration(provider, units_doc, unit=None):
     """Same requested configuration A's analyse_unit() uses, so the analysis key can be checked first."""
-    return {**provider.describe(), "actual_model": None,
-            "prompt_version": analyze_units.PROMPT_VERSION, "analyser_version": analyze_units.ANALYSER_VERSION,
-            "grouping": units_doc.get("grouping"), "extraction_settings": units_doc.get("extraction_settings")}
+    return analyze_units.requested_configuration(provider, units_doc, unit)
 
 
 def unit_keys(provider, units_doc, unit):
     evidence_by_id = {e["id"]: e for e in units_doc["evidence"]}
     change_set = unit["change_set"]
     evidence = [evidence_by_id[i] for i in change_set["evidence_ids"]]
-    return analyze_units.analysis_identity(change_set, evidence, requested_configuration(provider, units_doc))
+    return analyze_units.analysis_identity(change_set, evidence, requested_configuration(provider, units_doc, unit))
 
 
 def analyse(provider, units_doc, unit):
@@ -82,6 +88,7 @@ class ScriptedDemoProvider:
 
     name = "scripted-demo"
     MESSAGE = re.compile(r"^- (ev-msg-[A-Za-z0-9-]+): commit message", re.MULTILINE)
+    DOCUMENT_LINE = re.compile(r"^\[(\d+)\] ", re.MULTILINE)
 
     def __init__(self, delay=0.0):
         self.delay = delay
@@ -96,6 +103,23 @@ class ScriptedDemoProvider:
             return json.dumps({"summary": "Synthetic file summary; no model was called.", "stated_reasons": []}), None
         if step == "commit":
             return json.dumps({"summary": "Synthetic commit summary; no model was called."}), None
+        if step == "document_part":
+            allowed = (((((schema or {}).get("properties") or {}).get("candidates") or {})
+                        .get("items") or {}).get("properties") or {}).get("decision_lines", {}).get("items", {}).get("enum")
+            if allowed:
+                first_line = allowed[0]
+            else:
+                match = self.DOCUMENT_LINE.search(prompt)
+                first_line = int(match.group(1)) if match else None
+            if first_line is None:
+                return json.dumps({"candidates": []}), None
+            return json.dumps({"candidates": [{
+                "title": "Synthetic document candidate (scripted demo, no AI)",
+                "description": ("Placeholder proposed from a selected document by the scripted demo provider "
+                                "to exercise review; not an AI result."),
+                "decision_lines": [first_line],
+                "reason_lines": [],
+            }]}), None
         message = self.MESSAGE.search(prompt)
         if not message:
             return json.dumps({"candidates": []}), None

@@ -218,6 +218,14 @@ class RuntimeTaskService:
                            "Answers cover only the analysed revision.")
         if completed is not None and completed.config_digest != self.config.config_digest:
             notices.append("The last complete analysis used a different configuration.")
+        plan_docs = (planned.plan.get("documents")
+                     if planned is not None and isinstance(planned.plan, dict) else None) or {}
+        not_imported = plan_docs.get("not_imported") or []
+        if not_imported:
+            details = ", ".join(f"{item['path']} ({item['reason']})" for item in not_imported)
+            noun = ("1 selected document was" if len(not_imported) == 1
+                    else f"{len(not_imported)} selected documents were")
+            notices.append(f"{noun} not imported: {details}.")
         notices.append("Pending review count covers all stored candidates in this PoC database.")
         known = observation is not None and not observation.error and completed is not None
         values = {"status": "known" if known else "unknown",

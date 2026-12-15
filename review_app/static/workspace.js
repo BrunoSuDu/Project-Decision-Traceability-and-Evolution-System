@@ -24,8 +24,8 @@ function coverageOverview(coverage) {
     const fact = node("div"); fact.append(node("dt", "", label), node("dd", "", value)); facts.append(fact);
   }
   const exact = node("div", "coverage-box"); coverageBox(exact, coverage);
-  // A gap in coverage is stated openly, not only inside the closed details.
-  const notes = complete ? [] : coverage.notices.map((message) => node("p", "coverage-notice", message));
+  // Anything unusual is stated openly; only the standing note on how reviews are counted stays in the closed details.
+  const notes = coverage.notices.filter((message) => !message.startsWith("Pending review count covers")).map((message) => node("p", "coverage-notice", message));
   $("#coverage-summary").replaceChildren(node("h2", "", headline), facts, ...notes, disclosure("Exact revisions and notes", exact));
 }
 async function openAuxiliaryView(view) {

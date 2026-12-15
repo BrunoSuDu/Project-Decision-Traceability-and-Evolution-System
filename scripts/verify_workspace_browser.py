@@ -144,6 +144,19 @@ def main():
                     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), "Tasks mobile overflow"
                     page.screenshot(path=str(output / "tasks-mobile.png"), full_page=True)
                     page.set_viewport_size({"width": 1500, "height": 1100})
+                    # Complete coverage must not hide a problem such as a document that was not imported.
+                    revision = "a" * 40
+                    coverage = {"status": "known", "coverage_version": "test", "observed_at": "2026-12-15T12:00:00+00:00",
+                                "detected_revision": revision, "imported_revision": revision, "analysis_coverage_revision": revision,
+                                "pending_analysis_count": 0, "failed_unit_count": 0, "pending_review_count": 2,
+                                "notices": ["1 selected document not imported: docs/missing.md (not_found).",
+                                            "Pending review count covers all stored candidates in this PoC database."]}
+                    page.route("**/api/v1/coverage", lambda route: route.fulfill(json={"data": coverage, "meta": {}}))
+                    page.locator("#nav-tasks").click()
+                    expect(page.locator("#coverage-summary h2")).to_have_text("All detected changes are analysed")
+                    expect(page.locator("#coverage-summary > .coverage-notice")).to_have_count(1)
+                    expect(page.locator("#coverage-summary > .coverage-notice")).to_contain_text("docs/missing.md")
+                    page.unroute("**/api/v1/coverage")
                     lost = {"once": True}
                     def lose_response(route):
                         if lost["once"]:
@@ -178,7 +191,7 @@ def main():
                     expect(page.locator("#question-result")).to_contain_text("answer service is not connected")
                     page.close()
                 assert not errors, errors
-                print(json.dumps({"passed": ["approved timeline with undated last", "timeline graph selection and keyboard", "timeline map/records switch", "cited synthetic answer", "invalid reference rejected", "four synthetic task states", "unknown coverage", "task lost-response retry", "failed attempt retained", "configured sync", "unconnected A/C states", "desktop/mobile layout"], "javascript_errors": errors}))
+                print(json.dumps({"passed": ["approved timeline with undated last", "timeline graph selection and keyboard", "timeline map/records switch", "cited synthetic answer", "invalid reference rejected", "four synthetic task states", "unknown coverage", "coverage problem stays visible", "task lost-response retry", "failed attempt retained", "configured sync", "unconnected A/C states", "desktop/mobile layout"], "javascript_errors": errors}))
             finally:
                 browser.close()
 

@@ -36,7 +36,7 @@ The requester reviewed three versions: the first removed the page scrolling; the
 - Evidence items collapse. The first is open; all are open when there are at most two. Expand all / Collapse all and Top are in the column header.
 - Previous / next record buttons; Review next proposal after a decision in the pending list.
 - Timeline: Map and Records are alternatives; Open record leads from the selected decision to its evidence. The statement that commit time may differ from the decision date stays visible above the map.
-- Tasks: one sentence states the coverage, followed by five facts. Exact revisions and identifiers are in closed sections; coverage notices are shown openly unless every detected change is analysed.
+- Tasks: one sentence states the coverage, followed by five facts. Exact revisions and identifiers are in closed sections; coverage notices, such as a selected document that could not be imported, are shown openly; only the standing note on how pending reviews are counted is in a closed section.
 - Four text sizes replace the previous mixture: 27 px for a record title, 16.5 for reading, 14.5 for controls, 13 for secondary text.
 - `app.css` was rewritten with one rule per line; unused rules were removed.
 

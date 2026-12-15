@@ -86,6 +86,7 @@ def main():
                     expect(page.locator("#candidate-list .candidate-card").first).to_contain_text("Reviewed:")
                     graph = page.locator("#timeline-graph")
                     expect(graph).to_be_visible()
+                    expect(page.locator(".workbench")).to_be_hidden()
                     expect(graph.locator("[data-node]")).to_have_count(3)
                     expect(page.locator("#graph-summary")).to_contain_text("3 approved records · 0 links · 2 folders")
                     expect(graph.locator("[data-node]").last).to_have_attribute("aria-label", re.compile("Source time Unknown"))
@@ -98,6 +99,11 @@ def main():
                     expect(page.locator("#detail h2")).to_have_text("Run repository imports in a background worker")
                     expect(graph.locator("[data-node]").first).to_be_focused()
                     page.screenshot(path=str(output / "timeline-desktop.png"), full_page=True)
+                    page.locator("#open-record").click()
+                    expect(graph).to_be_hidden()
+                    expect(page.locator("#detail h2")).to_be_visible()
+                    page.get_by_role("button", name="Map", exact=True).click()
+                    expect(graph).to_be_visible()
                     page.set_viewport_size({"width": 390, "height": 844})
                     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), "Timeline graph mobile overflow"
                     page.screenshot(path=str(output / "timeline-mobile.png"), full_page=True)
@@ -138,6 +144,19 @@ def main():
                     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), "Tasks mobile overflow"
                     page.screenshot(path=str(output / "tasks-mobile.png"), full_page=True)
                     page.set_viewport_size({"width": 1500, "height": 1100})
+                    # Complete coverage must not hide a problem such as a document that was not imported.
+                    revision = "a" * 40
+                    coverage = {"status": "known", "coverage_version": "test", "observed_at": "2026-12-15T12:00:00+00:00",
+                                "detected_revision": revision, "imported_revision": revision, "analysis_coverage_revision": revision,
+                                "pending_analysis_count": 0, "failed_unit_count": 0, "pending_review_count": 2,
+                                "notices": ["1 selected document not imported: docs/missing.md (not_found).",
+                                            "Pending review count covers all stored candidates in this PoC database."]}
+                    page.route("**/api/v1/coverage", lambda route: route.fulfill(json={"data": coverage, "meta": {}}))
+                    page.locator("#nav-tasks").click()
+                    expect(page.locator("#coverage-summary h2")).to_have_text("All detected changes are analysed")
+                    expect(page.locator("#coverage-summary > .coverage-notice")).to_have_count(1)
+                    expect(page.locator("#coverage-summary > .coverage-notice")).to_contain_text("docs/missing.md")
+                    page.unroute("**/api/v1/coverage")
                     lost = {"once": True}
                     def lose_response(route):
                         if lost["once"]:
@@ -172,7 +191,7 @@ def main():
                     expect(page.locator("#question-result")).to_contain_text("answer service is not connected")
                     page.close()
                 assert not errors, errors
-                print(json.dumps({"passed": ["approved timeline with undated last", "timeline graph selection and keyboard", "cited synthetic answer", "invalid reference rejected", "four synthetic task states", "unknown coverage", "task lost-response retry", "failed attempt retained", "configured sync", "unconnected A/C states", "desktop/mobile layout"], "javascript_errors": errors}))
+                print(json.dumps({"passed": ["approved timeline with undated last", "timeline graph selection and keyboard", "timeline map/records switch", "cited synthetic answer", "invalid reference rejected", "four synthetic task states", "unknown coverage", "coverage problem stays visible", "task lost-response retry", "failed attempt retained", "configured sync", "unconnected A/C states", "desktop/mobile layout"], "javascript_errors": errors}))
             finally:
                 browser.close()
 

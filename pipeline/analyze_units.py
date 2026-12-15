@@ -37,9 +37,21 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from build_units import KEY_ALGORITHM, canonical_digest, input_digest  # noqa: E402
+from extract_documents import (  # noqa: E402
+    CHUNK_MAX_CHARS,
+    SPLITTER_NAME,
+    fence_open,
+    is_fence_close,
+    is_heading,
+    split_lines,
+)
 
 PROMPT_VERSION = "a-prompts-v1.1"
 ANALYSER_VERSION = "a-analyser-0.2"
+DOCUMENT_GROUPING_NAME = "selected-document"
+DOCUMENT_PROMPT_VERSION = "a-document-prompts-v1"
+DOCUMENT_ANALYSER_VERSION = "a-document-analyser-0.1"
+DOCUMENT_PART_MAX_CHARS = 12000
 DEFAULT_MODEL = "qwen3.5:4b-q4_K_M"
 MIN_QUOTE_CHARS = 12
 TEXT_AVAILABILITY = {"available", "truncated"}
@@ -224,6 +236,61 @@ def group_prompt(evidence, messages, commit_summaries, quotes):
     return "\n".join(lines)
 
 
+def document_part_schema(selectable_lines):
+    line_item = {"type": "integer", "enum": list(selectable_lines)}
+    return {
+        "type": "object",
+        "required": ["candidates"],
+        "properties": {
+            "candidates": {
+                "type": "array",
+                "maxItems": 8,
+                "items": {
+                    "type": "object",
+                    "required": ["title", "description", "decision_lines", "reason_lines"],
+                    "properties": {
+                        "title": {"type": "string"},
+                        "description": {"type": "string"},
+                        "decision_lines": {
+                            "type": "array",
+                            "minItems": 1,
+                            "maxItems": 6,
+                            "items": line_item,
+                        },
+                        "reason_lines": {
+                            "type": "array",
+                            "minItems": 0,
+                            "maxItems": 4,
+                            "items": line_item,
+                        },
+                    },
+                },
+            }
+        },
+    }
+
+
+def document_part_prompt(path, rendered_lines):
+    body = "\n".join(rendered_lines)
+    return (
+        "Find the project decisions that this document records as made.\n"
+        "A decision is a deliberate choice about the project's design, tools, structure or behaviour "
+        "that the document says was taken. These are not decisions: instructions, steps, templates, "
+        "test results, status notes, open questions, and alternatives that were only considered or "
+        "rejected. Returning no candidates is fine.\n"
+        "Lines you may select start with [number]. Headings, tables, code and blank lines are context "
+        "only and have no number. For each candidate give:\n"
+        "- title: short, naming the choice; description: what was decided, in plain words\n"
+        "- decision_lines: numbers of the lines that state the choice\n"
+        "- reason_lines: numbers of the lines that explicitly say why that choice was made, or [] if "
+        "no line says why. A line that says why another option was rejected is not a reason. Never "
+        "infer a reason.\n"
+        "Merge lines about the same choice into one candidate.\n\n"
+        f"Document: {path}\n\n"
+        f"{body}"
+    )
+
+
 # --- Validation ------------------------------------------------------------------------------
 
 def citable_text(record):
@@ -321,6 +388,112 @@ def validate_candidates(data, evidence_by_id):
 
 # --- Analysis --------------------------------------------------------------------------------
 
+def is_document_unit(unit):
+    """Return True when `unit` represents an explicitly selected document."""
+    return isinstance(unit, dict) and (unit.get("grouping") or {}).get("name") == DOCUMENT_GROUPING_NAME
+
+
+def requested_configuration(provider, units_doc, unit=None):
+    """Requested analysis configuration shared by analyse_unit() and pipeline_bridge."""
+    if is_document_unit(unit):
+        return {
+            **provider.describe(),
+            "actual_model": None,
+            "prompt_version": DOCUMENT_PROMPT_VERSION,
+            "analyser_version": DOCUMENT_ANALYSER_VERSION,
+            "grouping": unit["grouping"],
+            "extraction_settings": {
+                "splitter": SPLITTER_NAME,
+                "max_chunk_chars": CHUNK_MAX_CHARS,
+                "max_part_chars": DOCUMENT_PART_MAX_CHARS,
+            },
+        }
+    return {
+        **provider.describe(),
+        "actual_model": None,
+        "prompt_version": PROMPT_VERSION,
+        "analyser_version": ANALYSER_VERSION,
+        "grouping": units_doc.get("grouping"),
+        "extraction_settings": units_doc.get("extraction_settings"),
+    }
+
+
+def _line_numbers(value, field, allowed, require_nonempty=False):
+    if not isinstance(value, list):
+        raise AnalysisFailure("invalid_output", f"{field} must be a list of line numbers")
+    invalid = [n for n in value if isinstance(n, bool) or not isinstance(n, int) or n not in allowed]
+    if invalid:
+        raise AnalysisFailure("invalid_citation", f"{field} cites invalid or unselectable line(s): {invalid}")
+    deduped = list(dict.fromkeys(value))
+    if require_nonempty and not deduped:
+        raise AnalysisFailure("invalid_citation", f"{field} must cite at least one selectable line")
+    return deduped
+
+
+def _document_parts(evidence, max_part_chars=DOCUMENT_PART_MAX_CHARS):
+    """Annotate lines across chunks (tracking code fences) and group into parts."""
+    annotated_chunks = []
+    fence = None
+    for record in evidence:
+        if not citable_text(record):
+            raise AnalysisFailure("unavailable_citation", f"Document evidence {record['id']} has no captured text")
+        locator = record.get("locator") or {}
+        line_range = locator.get("lines")
+        if not isinstance(line_range, list) or len(line_range) != 2:
+            raise AnalysisFailure("input_mismatch", f"Document evidence {record['id']} is missing line numbers")
+        start_line, end_line = line_range
+        raw_lines = split_lines(record["content"])
+        if len(raw_lines) != end_line - start_line + 1:
+            raise AnalysisFailure("input_mismatch",
+                                  f"Document evidence {record['id']} line count does not match locator")
+        entries = []
+        for offset, raw_line in enumerate(raw_lines):
+            line_no = start_line + offset
+            text = raw_line.rstrip("\r\n")
+            if fence is not None:
+                selectable = False
+                if is_fence_close(text, fence[0], fence[1]):
+                    fence = None
+            else:
+                opened = fence_open(text)
+                if opened is not None:
+                    fence = opened
+                    selectable = False
+                elif not text.strip() or is_heading(text) or text.lstrip().startswith("|"):
+                    selectable = False
+                else:
+                    selectable = True
+            entries.append({
+                "line_no": line_no,
+                "text": text,
+                "selectable": selectable,
+                "evidence_id": record["id"],
+            })
+        annotated_chunks.append({
+            "record": record,
+            "path": locator.get("path") or record["id"],
+            "start": start_line,
+            "end": end_line,
+            "chars": len(record["content"]),
+            "entries": entries,
+        })
+
+    parts = []
+    current = []
+    current_chars = 0
+    for chunk in annotated_chunks:
+        if current and current_chars + chunk["chars"] > max_part_chars:
+            parts.append(current)
+            current = [chunk]
+            current_chars = chunk["chars"]
+        else:
+            current.append(chunk)
+            current_chars += chunk["chars"]
+    if current:
+        parts.append(current)
+    return parts
+
+
 def analysis_identity(change_set, evidence, configuration):
     """Input, configuration and analysis keys (b-canonical-json-v1; provisional)."""
     digest = input_digest(change_set, evidence)
@@ -390,6 +563,82 @@ class UnitAnalysis:
                            group_prompt(self.evidence, messages, summaries, quotes), GROUP_SCHEMA)
         return validate_candidates(data, {r["id"]: r for r in self.evidence})
 
+    def run_document(self):
+        evidence_by_id = {r["id"]: r for r in self.evidence}
+        parts = _document_parts(self.evidence)
+        proposals = []
+        used_decision_lines = set()
+        for part in parts:
+            path = part[0]["path"]
+            start_line = part[0]["start"]
+            end_line = part[-1]["end"]
+            rendered = []
+            line_info = {}
+            selectable = []
+            for chunk in part:
+                for item in chunk["entries"]:
+                    line_no = item["line_no"]
+                    line_info[line_no] = item
+                    if item["selectable"]:
+                        selectable.append(line_no)
+                        rendered.append(f"[{line_no}] {item['text']}")
+                    else:
+                        rendered.append(item["text"])
+            if not selectable:
+                continue
+            selectable_set = set(selectable)
+            target = f"{path}:{start_line}-{end_line}"
+            prompt = document_part_prompt(path, rendered)
+            schema = document_part_schema(selectable)
+            data, entry = self.ask("document_part", target, prompt, schema)
+            raw_candidates = data.get("candidates")
+            if not isinstance(raw_candidates, list):
+                raise AnalysisFailure("invalid_output", "The document_part step did not return a candidates list")
+            converted = []
+            dropped = []
+            for number, item in enumerate(raw_candidates, start=1):
+                if not isinstance(item, dict):
+                    raise AnalysisFailure("invalid_output", f"Candidate {number} must be a JSON object")
+                decision_lines = _line_numbers(
+                    item.get("decision_lines"), f"Candidate {number} decision_lines",
+                    selectable_set, require_nonempty=True,
+                )
+                reason_lines = _line_numbers(
+                    item.get("reason_lines"), f"Candidate {number} reason_lines",
+                    selectable_set, require_nonempty=False,
+                )
+                if set(decision_lines).issubset(used_decision_lines):
+                    dropped.append(item)
+                    continue
+                used_decision_lines.update(decision_lines)
+                evidence_ids = list(dict.fromkeys(line_info[n]["evidence_id"] for n in decision_lines))
+                reason_texts = [line_info[n]["text"] for n in reason_lines]
+                if any(len(line.strip()) >= MIN_QUOTE_CHARS for line in reason_texts):
+                    longest = max(reason_texts, key=lambda line: len(line.strip()))
+                    reason_ids = list(dict.fromkeys(line_info[n]["evidence_id"] for n in reason_lines))
+                    reason = {
+                        "status": "documented",
+                        "text": "\n".join(reason_texts),
+                        "quote": longest,
+                        "evidence_ids": reason_ids,
+                    }
+                else:
+                    reason = {
+                        "status": "unknown",
+                        "text": None,
+                        "quote": None,
+                        "evidence_ids": [],
+                    }
+                converted.append({
+                    "title": item.get("title"),
+                    "description": item.get("description"),
+                    "evidence_ids": evidence_ids,
+                    "reason": reason,
+                })
+            entry["dropped_candidates"] = dropped
+            proposals.extend(validate_candidates({"candidates": converted}, evidence_by_id))
+        return proposals
+
 
 def analyse_unit(provider, units_doc, unit, now=None):
     """Return a completed AnalysisInput result or a failure record for one change set."""
@@ -397,16 +646,13 @@ def analyse_unit(provider, units_doc, unit, now=None):
     evidence_by_id = {e["id"]: e for e in units_doc["evidence"]}
     change_set = unit["change_set"]
     evidence = [evidence_by_id[i] for i in change_set["evidence_ids"]]
-    configuration = {**provider.describe(), "actual_model": None,
-                     "prompt_version": PROMPT_VERSION, "analyser_version": ANALYSER_VERSION,
-                     "grouping": units_doc.get("grouping"),
-                     "extraction_settings": units_doc.get("extraction_settings")}
+    configuration = requested_configuration(provider, units_doc, unit)
     analysis = UnitAnalysis(provider, unit, evidence)
     try:
         if not units_doc.get("head_revision"):
             raise AnalysisFailure("input_mismatch", "The units file has no analysed head revision")
         keys = analysis_identity(change_set, evidence, configuration)
-        candidates = analysis.run()
+        candidates = analysis.run_document() if is_document_unit(unit) else analysis.run()
     except AnalysisFailure as failure:
         return {"unit_id": change_set["id"], "status": "failed", "analysed_at": now(),
                 "error": {"code": failure.code, "message": str(failure)},

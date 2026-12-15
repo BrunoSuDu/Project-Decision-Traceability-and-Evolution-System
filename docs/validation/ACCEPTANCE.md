@@ -206,3 +206,104 @@ Recorded in the [A answer-provider session](../memory/sessions/2026-11-13-a-answ
 This moves AC-06 from "no A provider" to "A provider implemented and passing B's citation checks with a scripted model". It does not establish real-model answer quality, a browser or Docker run, or PostgreSQL behaviour. AC-06 stays open until a real model answers questions on reviewed demonstration decisions.
 
 Addendum, same day: a real-model smoke test (qwen3.5:4b-q4_K_M, num_ctx 16384, GTX 1650 4 GiB, `a-answer-prompts-v2` with thinking) answered one question with two cited claims in 80 s and correctly returned `insufficient_evidence` for an unanswerable question in 101 s. The approved records were chosen at random by the requester, so this shows the path works end to end; it is not an evaluation of answer quality. The first integrated analysis attempt on this hardware was killed by the Linux OOM killer and succeeded on retry; see the session addendum.
+
+## Kubernetes (minikube) deployment, 2026-12-05 (Europe/London)
+
+Requester's Windows 11 PC, minikube v1.39.0 (docker driver, Kubernetes v1.37.0), kubectl v1.37.3; `k8s/` on `feat/k8s-deployment` (develop 8d9520a plus uncommitted changes) through a git-ignored overlay. Source: `https://github.com/octocat/Hello-World.git`, `master` at 7fd1a60 (3 units). Scripted provider, so candidates are synthetic. See [ADR-0004](../decisions/ADR-0004-kubernetes-deployment.md) and the [session](../memory/sessions/2026-12-05-k8s-deployment.md).
+
+| AC link | Observed in the cluster |
+| --- | --- |
+| AC-17 (partial) | `kubectl apply -k` started `db` (StatefulSet + PVC), 2 `web` pods and the `worker` pod; the init container cloned the branch; the worker detected it and completed 3/3 units; `/health` reported PostgreSQL through a port-forward |
+| AC-13 | Worker pod force-deleted during a Running task -> the replacement logged "Recovered 1 interrupted task(s) as Failed"; retry through the API completed 3/3; attempt 1 kept its Interrupted error |
+| AC-11 / NFR-01 | `db-0` deleted and recreated on the same PVC; candidates, tasks and runs unchanged (6, 3, 6) |
+| A-OF-13 | 150 s scripted units: 0 worker restarts after 210 s, heartbeat 1.2 s old, no Unhealthy events |
+
+Not run: the private project repository with a token, a new commit picked up by the fetch sidecar (AC-08), a real model (OF-27), another member's reproduction (AC-17 remains partial).
+
+Re-verification after an independent review, same day: image `iacd-runtime:k8s` with the revised heartbeat (bounded to model calls), sync script and manifests. All pods Running with 0 restarts; an idle worker pod stopped in 1.9 s (the previous sidecar ignored SIGTERM and waited for the grace period); 150 s scripted calls ran 230 s with 0 restarts and a 6.5 s-old heartbeat; a worker replaced during a running call recovered the task as Failed and a retry completed 3/3 (AC-13 again). Unit tests: 117 run, all passed, 4 skipped. Details in [ADR-0004](../decisions/ADR-0004-kubernetes-deployment.md#review-and-revision-2026-12-05).
+
+## B timeline graph, 2026-12-11 (Europe/London)
+
+Recorded in the [timeline graph session](../memory/sessions/2026-12-11-timeline-graph.md), worktree on `feat/timeline-graph` from develop 8d9520a, Windows / Python 3.10.11, SQLite. The graph extends AC-07 (FR-07) with the files each approved record's evidence names and the links between records that share them; see [contract 6.2](../architecture/B_DATA_AND_API_CONTRACT.md#62-timeline-graph).
+
+| Command | Result |
+| --- | --- |
+| `.venv/Scripts/python.exe -B -X utf8 -m unittest tests.test_timeline_graph -v` | 3 passed: approved-only order with undated last, files from diff/document evidence including a rename's old path, shared-file and same-change-set links, the common-file rule, truncation and limit validation, no common files for small histories |
+| `.venv/Scripts/python.exe -B -X utf8 scripts/verify_workspace_browser.py` | Passed with no JavaScript errors in headless Chrome over synthetic data: three graph nodes with the undated one last, selection by click and by keyboard opens the record's detail, no page overflow at 390 px, graph hidden outside the Timeline view |
+| `.venv/Scripts/python.exe -B -X utf8 scripts/export_b_contracts.py` | `b-api.openapi.json` regenerated with the new operation |
+| `.venv/Scripts/python.exe -B -X utf8 -m unittest discover -s tests -t .` | 114 run, all passed, 4 PostgreSQL-only skipped |
+
+Also observed, not a scripted check: the Web view over a scratch copy of the local manual A run's review database (this repository's own history; 5 approved and 2 rejected records, reviewed 2026-10-28) showed 6 links once README.md, OPEN_FINDINGS.md and PROJECT_STATE.md (named by all 5) were set aside; hovering a link listed its shared files and selecting a record opened its detail. Not run: PostgreSQL, Docker or Kubernetes, more than a handful of records, and a teammate's review of the design.
+
+## SC-09 / TN-09: task-linked diagnostic logs, 2026-12-11 (Europe/London)
+
+Working tree on branch `feat/task-diagnostic-logs` branched from `feat/k8s-deployment` (`4a16e4d`), uncommitted when recorded. Environment: Windows 11, Python 3.10.11, SQLite and throwaway synthetic Git repositories outside the project directory. Requirement chain: NFR-03 -> R-08 -> TN-09 (TC-09 Observability, VIEW-DEP) -> SC-09. See [ADR-0005](../decisions/ADR-0005-task-diagnostic-logs.md) and the [session](../memory/sessions/2026-12-11-task-diagnostic-logs.md).
+
+| Check | Result and observed evidence |
+| --- | --- |
+| Full unit-test suite (`python -B -X utf8 -m unittest discover -s tests`) | 131 run, 127 passed, 4 PostgreSQL-only skipped (up from 117 baseline). The 14 new tests in `tests/test_task_logs.py` verify `LOG_FORMAT`/`LOG_LEVEL` validation and config-digest invariance, `json` and `text` schemas, `commit`-step `ProviderUnavailable` (`stage=analyse`, `step=commit`, `error_code=provider_unavailable`, exact `tasks.error` match), `stage=plan` source failure, `stage=store` `DomainError`, unexpected-exception traceback vs. generic `tasks.error`, context propagation to external loggers and the heartbeat thread, post-task context cleanup, credential/diff/commit-message/raw-model-output leak checks in both formats, uvicorn logger routing, Web `request_id` correlation on manual sync/retry, and formatter SQL-parameter hiding |
+| Local SC-09 demonstration (`LOG_FORMAT=json`) | Throwaway 2-commit synthetic Git repo, temp SQLite DB, `ANALYZER_PROVIDER=ollama`, `ANALYZER_OLLAMA_URL=http://127.0.0.1:9`. Ran `python -m task_runtime worker --once`, obtained `task-795d7d68220c4c228b257e3bc9513d25` from `python -m task_runtime status`, and filtered the log with one JSON filter command: `task_failed` (ERROR) showed `task_id`, `attempt=1`, `stage=analyse`, `unit_id=cs-632ea00b78191ef05450a7fc`, `unit_position=1/2`, `step=file`, `ts=2026-12-11T00:23:51.030+00:00`, `error_code=provider_unavailable`, `error_type=ProviderUnavailable` and the refused-connection error without changing application code |
+| Local SC-09 demonstration (`LOG_FORMAT=text`) | Same setup with `LOG_FORMAT=text`; obtained `task-febb6544a61d403197068bb7281e0b7f` from `python -m task_runtime status` and filtered with one `grep` command: matched all 8 task lifecycle lines through `event=task_failed stage=analyse ... step=file ... error_code=provider_unavailable` |
+
+Not checked: Docker Compose (`compose.poc.yaml`), Kubernetes/minikube (`k8s/`, `kubectl logs`, `--previous`), PostgreSQL-backed runs and a real Ollama model. SC-09 is evidenced locally only; Compose and Kubernetes verification remain open until an authorized deployment check is run.
+
+## Repeated NFR-02 and NFR-03 measurements, 2026-12-15 (Europe/London)
+
+Local branch `integration/final-demo` at ba95d31 (develop 8d9520a with the Kubernetes, timeline, diagnostic-log and monitoring work), image `iacd-runtime:final`. Laptop with Core i7-12700H, 32 GB, RTX 3070 Ti Laptop GPU; Windows 11, Docker 27.3.1, PostgreSQL container. Script: `scripts/measure_nfr.py`; raw data: [evidence/2026-12-15-nfr](evidence/2026-12-15-nfr/). The criteria are AC-12 and AC-13 as written above before these runs. They set no time limit, so times are observations, not passes.
+
+| Criterion | Measurement | Result |
+| --- | --- | --- |
+| AC-12 / NFR-02 | 20 repeated syncs, scripted analyser, 67 units, 3 approved edited decisions | 1340 of 1340 units reused; counts and every stored decision unchanged after each repeat; 0 duplicates |
+| AC-12 / NFR-02 | 10 repeated syncs, `qwen3.5:4b-q4_K_M`, this repository's 26 units, no approved decision stored | 260 of 260 units reused; counts and every stored decision unchanged; 0 duplicates |
+| AC-13 / NFR-03 | Worker killed 20 times at random moments **while analysing** (scripted analyser) | 18 interruptions counted, 18 recovered; 2 tasks finished before the kill and are not counted. In 16 of 18, new units of that task were already saved |
+| AC-13 / NFR-03 | Worker killed 20 times **while planning** (scripted analyser) | 20 of 20 recovered |
+
+"Recovered" means all of: Failed with a message starting "Interrupted", retry Completed, no duplicate, and exactly one candidate per commit. From `docker compose start worker` to the Failed state took 3.4-3.7 s (median 3.5 s analysing, 3.6 s planning); this includes the Docker command. Stored decisions stayed readable in all 40 trials with the worker down (NFR-04, browsing only).
+
+Limits: one machine, one worker, synthetic source for the interruption trials, kills by `docker compose kill` only. The database, model service and host were not interrupted in these trials. The first planning-phase set was meant to hit analysis; its raw data showed that no kill did, so the analysis-phase set was added and both are reported.
+
+## Selected versioned documents (AC-01 / FR-01), 2026-12-15 (Europe/London)
+
+Working tree on local branch `feat/document-import` based on `integration/final-demo` (`ba95d31`), uncommitted when recorded. Environment: Windows 11, Python 3.10.11, Git, SQLite, disposable PostgreSQL 17.10, and Docker Desktop with NVIDIA GPU (`qwen3.5:4b-q4_K_M`, `ollama/ollama:0.40.3`). See [ADR-0007](../decisions/ADR-0007-selected-documents.md) and the [session](../memory/sessions/2026-12-15-selected-documents.md).
+
+| Check | Result and observed evidence |
+| --- | --- |
+| Commit-unit regression (`demo-source` at `8d9520a172f74dc65ee428b5525126633a3b827c`) | Without `SOURCE_DOCUMENTS`: 26 units, analysis-key MD5 `4646fa30f2cfd46518150832fe9321dc`, config digest `7c34387cb3f149645d8ae97da5d409cdcde6a55cf3f5ea75c8955cb04b9be9be` (exact baseline match). With `ADR-0001-web-worker-separation.md` and `ADR-0003-c-task-execution.md`: first 26 commit units kept identical MD5 `4646fa30f2cfd46518150832fe9321dc`, plus 2 distinct `selected-document` units (28 total) |
+| Unit and integration tests (`tests/test_documents.py`) | 18 passed: config validation/sorting/digest invariance, all five `not_imported` reasons (`not_found`, `not_a_regular_file`, `not_text`, `empty`, `too_large`), frozen-revision isolation and read-only source check (C-02), Markdown/CRLF/Unicode/code-fence chunking round-trip, key stability across unrelated commits and document edits (NFR-02), line-number selection/validation (`invalid_citation`), duplicate candidate dropping (`dropped_candidates`), zero-candidate and no-selectable-line skipping, end-to-end worker/reuse/approved-edit preservation/frozen-plan retry/legacy coverage/structured logs without body leaks |
+| Full SQLite suite (`python -B -X utf8 -m unittest discover -s tests -t .`) | 161 run, 157 passed, 4 PostgreSQL-only skipped (up from 143 baseline) |
+| Disposable PostgreSQL suite (`scripts/verify_postgres.py`, PostgreSQL 17.10) | 161 run, 161 passed, 0 skipped; cluster stopped and temporary data removed |
+| Standard-library A pipeline tests (`python -S -B -X utf8 -m unittest ...`) | 57 passed with site packages disabled; `node --check review_app/static/app.js` exited 0 |
+| Real-model Docker Compose check (`iacd-docs`, `iacd-runtime:docs-test`, `qwen3.5:4b-q4_K_M`, `num_ctx=16384`, PostgreSQL 17) | Disposable 3-commit fixture repo with `docs/decisions/ADR-0003-c-task-execution.md`, `docs/runbooks/DOCKER_STARTUP_DIAGNOSIS.md`, and missing `docs/does-not-exist.md`. Task 1 (`task-c9b6a78eb8ad4458bec7d3518fabb311`) completed 5/5 units (3 commits + 2 imported documents): ADR-0003 yielded 1 document candidate (`Database-backed tasks with one fenced serial worker`) in 4.3 s with verbatim documented reason and no rejected alternatives; `DOCKER_STARTUP_DIAGNOSIS.md` yielded 0 candidates in 2.0 s; `docs/does-not-exist.md` logged `document_not_imported` (WARNING, `not_found`) and appeared in `/api/v1/coverage` notices (`1 selected document was not imported: docs/does-not-exist.md (not_found).`). Commit unit adding ADR-0003 also proposed a separate candidate (reason unknown). Repeat manual sync (`task-a9af7c83fca945109d49a5d4de54f308`) completed in 3.4 s with 5/5 units `reused=true`, 0 model calls, and 2 candidates unchanged. Fixture repo HEAD and status remained unchanged |
+| Live Web UI check (`http://127.0.0.1:8000`, `iacd-docs`) | Review view displayed all 5 ADR-0003 document evidence cards with `docs/decisions/ADR-0003-c-task-execution.md · lines 1–11` through `lines 38–46`, exact revision `58a0bcb68d9935e3b6954a5dd9921d8426484b77` and verbatim documented reason (0 JS console errors); Tasks & coverage displayed the missing-document notice and both 5/5 Completed tasks |
+
+Remaining AC-01 / scope limits: **standalone discussion exports remain not implemented**, so AC-01 stays partial and is not promoted to Passed. Not run: Kubernetes deployment with `SOURCE_DOCUMENTS`, full project history with `SOURCE_DOCUMENTS` and real AI, formal ground-truth scoring of document candidates, or teammate reproduction. Known design limits remain: editing a selected document triggers re-analysis and may re-propose similar candidates; the same decision may appear from both commit and document units; and real line citations do not prove the AI's judgement is correct.
+
+## Failed-task configuration-change fix (OF-37), 2026-12-15 (Europe/London)
+
+Working tree on `feat/document-import` atop `b46321c`, Windows 11, Python 3.10.11, SQLite, disposable PostgreSQL 17.10, and isolated Docker Compose project `iacd-fix` (`iacd-runtime:fix-test`, `ANALYZER_PROVIDER=scripted`, `ANALYZER_SCRIPTED_DELAY=1`, `POLL_INTERVAL_SECONDS=0`, disposable 1-commit fixture repository). See [ADR-0003 update](../decisions/ADR-0003-c-task-execution.md#update-2026-12-15-europelondon-failed-tasks-block-only-matching-settings), **OF-37** in [OPEN_FINDINGS.md](../memory/OPEN_FINDINGS.md), and the [session](../memory/sessions/2026-12-15-failed-task-config-fix.md).
+
+| Check | Result and observed evidence |
+| --- | --- |
+| New unit & end-to-end tests (`tests/test_c_runtime.py`, `tests/test_documents.py`) | 5 new tests passed: unchanged-settings failure still blocks Sync and polling even after a new commit; changed settings let polling and manual Sync create a new task while preserving the old failed task/attempts; repeated failure under new settings returns `retry_required` without looping; retrying the old failed task after settings change returns HTTP 409 `task_configuration_changed` without mutating state/version; replaying an already-committed retry `mutation_id` after settings change still returns its original receipt; removing a failing document from `SOURCE_DOCUMENTS` recovers via polling, analyses a new commit, reuses 4/4 previously completed units and creates 0 duplicate candidates |
+| Full SQLite suite (`python -B -X utf8 -m unittest discover -s tests -t .`) | 166 run, 162 passed, 4 PostgreSQL-only skipped |
+| Disposable PostgreSQL suite (`scripts/verify_postgres.py`, PostgreSQL 17.10) | 166 run, 166 passed, 0 skipped |
+| Commit-unit regression (`demo-source` at `8d9520a172f74dc65ee428b5525126633a3b827c`) | `26 4646fa30f2cfd46518150832fe9321dc 7c34387cb3f149645d8ae97da5d409cdcde6a55cf3f5ea75c8955cb04b9be9be` (unchanged) |
+| Small-scale NFR-03 regression (`measure_nfr.py nfr03 --phase analysis --trials 5`, `iacd-fix`) | 5/5 counted analysis-phase interruptions (`finished_before_the_kill: 0`, `killed_with_new_units_already_saved: 5`), 5/5 recovered with clear interruption message, 0 duplicates, `candidates_minus_commits: 0` on every trial, browsing available 5/5, recovery time 3.25–3.56 s (median 3.48 s) |
+| Small-scale NFR-02 regression (`measure_nfr.py nfr02 --repeats 5`, `iacd-fix`) | 5/5 repeats completed, 80/80 units reused, 0 repeats with any stored-record change (`seconds`: 8.84–11.48 s, median 8.86 s); no approved edit was seeded in this regression check, so it checked record counts and reuse only |
+
+These 5-trial NFR-03 and 5-repeat NFR-02 runs are small-scale regression checks for OF-37 and are **not** combined with earlier formal NFR measurements.
+
+## Answer generation fix (OF-38) and end-to-end run, 2026-12-15 (Europe/London)
+
+Working tree on `fix/answer-generation` from `8befc8c`, Windows 11, Docker Compose project `iacd-e2e`, PostgreSQL 17, `qwen3.5:4b-q4_K_M`, `num_ctx=16384`, and a small sample repository made for the test. A script acted as the reviewer.
+
+| Check | Result and observed evidence |
+| --- | --- |
+| Before the fix | Both end-to-end questions returned 503 after about 22 s; 4 of 4 direct trials ended with an unreadable reply |
+| After the fix, 16 development questions | 13 as expected, 1 invented, 2 mostly off topic; 3.8 to 23.0 s for answered questions. The same questions were used while changing the prompt, so this is not an accuracy result |
+| End-to-end run | 11 of 11 steps passed: first import (5 units, including 1 document), review, update detection (3.6 s), timeline, question with an answer, question without an answer, repeated sync (6 of 6 reused), worker killed during analysis (Failed after 2.8 s, one Retry, 0 duplicates), model stopped, containers recreated, provenance and read-only source |
+| Full SQLite suite | 168 run, 164 passed, 4 PostgreSQL-only skipped |
+| Disposable PostgreSQL suite | 168 run, 168 passed |
+| Commit-unit regression (`demo-source` at `8d9520a`) | Unchanged: `26 4646fa30f2cfd46518150832fe9321dc` |
+
+Not run: Kubernetes, another machine, a labelled question set.

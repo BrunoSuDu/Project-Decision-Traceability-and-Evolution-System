@@ -1,7 +1,8 @@
-"""Approved-only timeline and a bounded, immutable input snapshot for A."""
+"""Approved-only timeline and graph, and a bounded, immutable input snapshot for A."""
 
 import base64
 import json
+import math
 
 from sqlalchemy import and_, func, or_, select
 
@@ -44,6 +45,64 @@ def timeline(store, limit=25, cursor=None):
                                                          "id": items[-1]["id"]}).encode()).decode()
     return {"items": items, "next_cursor": next_cursor,
             "time_notice": "Source time is the earliest linked commit time, not a verified decision date; undated records appear last."}
+
+
+GRAPH_DEFAULT_LIMIT, GRAPH_MAX_LIMIT = 100, 200
+COMMON_FILE_SHARE, COMMON_FILE_MIN_DECISIONS = 0.8, 3
+LINK_NOTICE = ("A link means the two decisions' change-set evidence names at least one same file. It does not show "
+               "that one decision caused, refined or replaced the other. Files linked to most decisions are not used for links.")
+
+
+def _evidence_paths(session, evidence_ids):
+    """Repository paths named by diff/document evidence; external exports have no path."""
+    paths, ids = {}, sorted(set(evidence_ids))
+    for start in range(0, len(ids), 500):
+        for item in session.scalars(select(Evidence).where(Evidence.id.in_(ids[start:start + 500]))):
+            snapshot, found = item.snapshot, set()
+            if snapshot.get("kind") in ("diff", "document"):
+                locator = snapshot.get("locator") or {}
+                found = {locator[key] for key in ("path", "old_path") if isinstance(locator.get(key), str) and locator[key]}
+            paths[item.id] = found
+    return paths
+
+
+def timeline_graph(store, limit=GRAPH_DEFAULT_LIMIT):
+    """Approved records in timeline order, their evidence files and file-sharing links."""
+    with store.read_snapshot() as session:
+        total = session.scalar(select(func.count()).select_from(Candidate).where(Candidate.review_state == "approved"))
+        rows = session.execute(approved_query().order_by(ChangeSet.source_time.asc().nulls_last(), Candidate.id).limit(limit)).all()
+        paths = _evidence_paths(session, [ref for _, _, change, _ in rows for ref in change.snapshot["evidence_ids"]])
+        nodes = []
+        for candidate, run, change, review in rows:
+            files = sorted(set().union(*(paths.get(ref, set()) for ref in change.snapshot["evidence_ids"])))
+            nodes.append({**store._brief(candidate, run, change), "reviewed_at": review.event["reviewed_at"],
+                          "time_basis": "earliest_linked_commit" if change.source_time else "unknown",
+                          "change_set_id": change.id, "commit_count": len(change.snapshot["commits"]), "files": files})
+    holders = {}
+    for index, item in enumerate(nodes):
+        for path in item["files"]:
+            holders.setdefault(path, []).append(index)
+    threshold = max(COMMON_FILE_MIN_DECISIONS, math.ceil(COMMON_FILE_SHARE * len(nodes)))
+    common = sorted(path for path, owners in holders.items() if len(owners) >= threshold)
+    shared = {}
+    for path, owners in holders.items():
+        if path not in common:
+            for position, first in enumerate(owners):
+                for second in owners[position + 1:]:
+                    shared.setdefault((first, second), []).append(path)
+    for first, item in enumerate(nodes):
+        for second in range(first + 1, len(nodes)):
+            if item["change_set_id"] == nodes[second]["change_set_id"]:
+                shared.setdefault((first, second), [])
+    links = [{"source": nodes[first]["id"], "target": nodes[second]["id"], "shared_files": sorted(files),
+              "same_change_set": nodes[first]["change_set_id"] == nodes[second]["change_set_id"]}
+             for (first, second), files in sorted(shared.items())]
+    return {"nodes": nodes, "links": links,
+            "common_files": [{"path": path, "decision_count": len(holders[path])} for path in common],
+            "common_file_rule": {"share": COMMON_FILE_SHARE, "minimum_decisions": COMMON_FILE_MIN_DECISIONS, "threshold": threshold},
+            "approved_total": total, "truncated": len(nodes) < total, "limit": limit,
+            "time_notice": "Source time is the earliest linked commit time, not a verified decision date; undated records appear last.",
+            "link_notice": LINK_NOTICE}
 
 
 def unknown_coverage():

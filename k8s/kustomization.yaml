@@ -1,0 +1,30 @@
+# Kubernetes deployment of the three-runtime PoC (VIEW-DEP; ADR-0004, Proposed).
+#   kubectl apply -k k8s        see docs/runbooks/K8S_RUNTIME.md
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: iacd
+
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: iacd-poc
+    includeSelectors: false
+
+resources:
+  - namespace.yaml
+  - postgres.yaml
+  - web.yaml
+  - worker.yaml
+
+configMapGenerator:
+  - name: iacd-config
+    envs:
+      - config.env
+  - name: runtime-scripts
+    files:
+      - source-sync.sh
+      - wait-for-db.py
+
+secretGenerator:
+  - name: iacd-secrets
+    envs:
+      - secrets.env   # git-ignored; copy secrets.env.example first

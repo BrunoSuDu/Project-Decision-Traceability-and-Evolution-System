@@ -1,7 +1,9 @@
 "use strict";
 
 const $ = (selector) => document.querySelector(selector);
-const state = {view: "review", filter: "pending", items: [], nextCursor: null, current: null, dirty: false, busy: false, uncertain: null, loadToken: 0};
+// Wide windows keep the page still and scroll each column; small ones scroll the page itself (same query as app.css).
+const fixedLayout = window.matchMedia("(min-width: 761px) and (min-height: 560px)");
+const state = {view: "review", filter: "pending", items: [], nextCursor: null, current: null, dirty: false, busy: false, uncertain: null, loadToken: 0, index: 0};
 const labels = {pending: "Pending review", approved: "Approved", rejected: "Rejected"};
 
 function node(tag, className, text) {
@@ -66,20 +68,60 @@ async function loadList(append = false) {
   }
 }
 function renderList() {
-  const list = $("#candidate-list"); list.replaceChildren();
+  const list = $("#candidate-list"), scrolled = list.scrollTop, focused = document.activeElement?.closest?.(".candidate-card")?.dataset.id;
+  const repositories = new Set(state.items.map((item) => item.repo_id)).size;  // Named on each card only when a list mixes them.
+  list.replaceChildren();
   for (const item of state.items) {
     const card = node("button", "candidate-card" + (item.id === state.current?.id ? " active" : ""));
     card.type = "button"; card.dataset.id = item.id;
     card.setAttribute("aria-pressed", String(item.id === state.current?.id));
-    const kicker = node("div", "card-kicker");
-    kicker.append(node("span", "", item.repo_id), node("span", "", item.analysed_revision.slice(0, 7)));
-    const footer = node("div", "card-footer"); footer.append(node("i", "status-dot " + item.review_state), node("span", "", labels[item.review_state]));
-    card.append(kicker, node("span", "card-title", item.title), footer);
+    const footer = node("div", "card-footer");
+    footer.append(node("i", "status-dot " + item.review_state), node("span", "", labels[item.review_state]));
+    if (state.view !== "timeline") footer.append(node("span", "card-repo", item.source_time ? date(item.source_time).split(",")[0] : "No source time"));
+    if (repositories > 1) footer.append(node("span", "card-repo", item.repo_id));
+    card.append(node("span", "card-title", item.title), footer);
     if (state.view === "timeline") card.append(node("p", "timeline-time", "Source: " + date(item.source_time)), node("p", "timeline-time", "Reviewed: " + date(item.reviewed_at)));
-    card.addEventListener("click", () => select(item.id)); list.append(card);
+    card.addEventListener("click", () => openRecord(item.id)); list.append(card);
   }
   if (!state.items.length) list.append(node("p", "queue-empty", state.view === "history" ? "No approved records yet." : "No candidates in this view."));
   $("#load-more").hidden = !state.nextCursor;
+  list.scrollTop = scrolled;
+  const index = state.items.findIndex((item) => item.id === state.current?.id);
+  if (index >= 0) {
+    state.index = index;
+    const card = list.querySelectorAll(".candidate-card")[index], top = card.offsetTop - list.offsetTop;
+    if (top < list.scrollTop) list.scrollTop = top - 8;
+    else if (top + card.offsetHeight > list.scrollTop + list.clientHeight) list.scrollTop = top + card.offsetHeight - list.clientHeight + 8;
+  }
+  if (focused) list.querySelector(`[data-id="${CSS.escape(focused)}"]`)?.focus({preventScroll: true});
+  updateStepper();
+}
+// A record decided in the inbox has left the pending list; the next one now has its old position.
+function neighbour(delta) {
+  const listed = state.items.some((item) => item.id === state.current?.id);
+  return state.index + (listed ? delta : delta > 0 ? 0 : -1);
+}
+function updateStepper() {
+  const stepper = $("#stepper");
+  if (!stepper) return;
+  const listed = state.items.some((item) => item.id === state.current?.id), more = Boolean(state.nextCursor);
+  $("#step-position").textContent = listed ? `${state.index + 1} of ${state.items.length}${more ? "+" : ""}` : `${state.items.length}${more ? "+" : ""} left`;
+  $("#step-previous").disabled = neighbour(-1) < 0;
+  const last = neighbour(1) >= state.items.length && !more;
+  $("#step-next").disabled = last;
+  if ($("#review-next")) $("#review-next").hidden = last;
+}
+async function step(delta) {
+  if (!canLeave()) return;
+  try {
+    if (neighbour(delta) >= state.items.length && state.nextCursor) await loadList(true);
+    const item = state.items[neighbour(delta)];
+    if (item) await select(item.id, true);
+  } catch (error) { notice(error.message, true); }
+}
+async function openRecord(id) {
+  await select(id);
+  if (!fixedLayout.matches && state.current?.id === id) $("#detail").scrollIntoView();
 }
 function renderEmpty() {
   const box = node("div", "empty-detail");
@@ -95,6 +137,7 @@ async function select(id, force = false) {
     if (token !== state.loadToken) return;
     state.current = data; state.dirty = false; state.uncertain = null;
     notice(""); renderList(); renderDetail();
+    if (state.view === "timeline") renderGraph();
   } catch (error) { notice(error.message, true); }
 }
 function disclosure(title, content, open = false) {
@@ -106,7 +149,13 @@ function renderDetail() {
   const item = state.current, terminal = item.review_state !== "pending";
   const detail = $("#detail"); detail.replaceChildren();
   const heading = node("header", "detail-heading"), kicker = node("div", "detail-kicker");
-  kicker.append(node("span", "record-label", "PROPOSAL / VERSION " + item.version), node("span", "badge " + item.review_state, labels[item.review_state]));
+  const stepper = node("div", "stepper"); stepper.id = "stepper";
+  for (const [id, label, mark, delta] of [["step-previous", "Previous record", "‹", -1], ["step-next", "Next record", "›", 1]]) {
+    const button = node("button", "", mark); button.type = "button"; button.id = id; button.title = label; button.setAttribute("aria-label", label);
+    button.addEventListener("click", () => step(delta)); stepper.append(button);
+  }
+  const position = node("span", ""); position.id = "step-position"; stepper.insertBefore(position, stepper.lastChild);
+  kicker.append(node("span", "record-label", "Version " + item.version), node("span", "badge " + item.review_state, labels[item.review_state]), stepper);
   const source = node("div", "source-line");
   source.append(node("span", "", item.repo_id), node("code", "", item.branch), node("span", "", "· Source time: " + date(item.source_time)));
   heading.append(kicker, node("h2", "", item.title), source); detail.append(heading);
@@ -136,27 +185,50 @@ function renderDetail() {
   for (const [label, value] of [["Title", item.original_proposal.title], ["Description", item.original_proposal.description], ["Reason", item.original_proposal.reason.text || "Unknown — no documented reason"]]) {
     const row = node("div", "original-item"); row.append(node("strong", "", label), node("p", "", value)); original.append(row);
   }
-  const originalBox = disclosure("Original AI proposal · preserved", original, true); originalBox.id = "original-proposal"; edit.append(originalBox);
-  const sourceCol = node("section", "source-column"); sourceCol.append(node("h3", "section-label", "Source evidence"));
+  // Until someone edits the record, the original has the same text as the fields above it.
+  const edited = Object.values(item.field_origins).includes("human_edit");
+  const originalBox = disclosure("Original AI proposal · preserved", original, edited); originalBox.id = "original-proposal"; edit.append(originalBox);
+  const sourceCol = node("section", "source-column"), sourceHead = node("div", "source-head"), cards = [];
+  sourceHead.append(node("h3", "section-label", `Source evidence (${item.evidence.length})`)); sourceCol.append(sourceHead);
   if (item.synthetic) sourceCol.append(node("p", "synthetic-source", "Synthetic examples for demonstration; no real project history was analysed."));
   for (const evidence of item.evidence) {
-    const card = node("div", "evidence-card"), top = node("div", "evidence-top");
-    top.append(node("strong", "", evidence.locator.path || evidence.locator.url || evidence.id), node("span", "", evidence.kind.replaceAll("_", " ")));
+    const card = node("details", "evidence-card"), top = node("summary", "evidence-top");
+    card.open = !cards.length || item.evidence.length <= 2; cards.push(card);
+    // Closing a long file from its middle would otherwise leave the reader further down the list.
+    card.addEventListener("toggle", () => { if (!card.open && card.getBoundingClientRect().top < sourceHead.getBoundingClientRect().bottom) card.scrollIntoView(); });
+    let label = evidence.locator.path || evidence.locator.url || (evidence.revision ? "Commit " + evidence.revision.slice(0, 7) : evidence.id);
+    if (evidence.kind === "document" && Array.isArray(evidence.locator.lines) && evidence.locator.lines.length === 2) {
+      label += ` · lines ${evidence.locator.lines[0]}\u2013${evidence.locator.lines[1]}`;
+    }
+    const cut = evidence.locator.path ? label.lastIndexOf("/") + 1 : 0, kind = evidence.kind.replaceAll("_", " ");
+    top.title = kind; top.append(node("strong", "", label.slice(cut)), node("span", "", cut ? label.slice(0, cut - 1) : kind));
     card.append(top, node("pre", "evidence-code", evidence.content ?? "Source text unavailable."));
     if (evidence.limitation) card.append(node("div", "evidence-limit", evidence.availability + ": " + evidence.limitation));
     const meta = node("div", "evidence-meta");
     meta.append(node("span", "", "Exact source revision"), node("code", "", evidence.revision || "Unversioned export"), node("p", "", "Source time: " + date(evidence.source_time)));
     card.append(meta); sourceCol.append(card);
   }
+  if (cards.length > 2) {
+    const toggle = node("button", "link-button", "Expand all"); toggle.type = "button";
+    toggle.addEventListener("click", () => {
+      const open = toggle.textContent === "Expand all";
+      for (const card of cards) card.open = open;
+      toggle.textContent = open ? "Collapse all" : "Expand all";
+    });
+    sourceHead.append(toggle);
+  }
+  const back = node("button", "link-button", "↑ Top"); back.type = "button"; back.hidden = true; sourceHead.append(back);
+  back.addEventListener("click", () => { sourceCol.scrollTop = 0; body.scrollTop = 0; });
+  for (const box of [sourceCol, body]) box.addEventListener("scroll", () => { back.hidden = Math.max(sourceCol.scrollTop, body.scrollTop) < 160; });
   const analysis = node("dl", "analysis-grid");
   const config = item.analysis.analysis_config;
   for (const [label, value] of [["Repository", item.repo_id], ["Branch", item.branch], ["Revision", item.analysed_revision], ["Analysed at", date(item.analysis.analysed_at)], ["Model", config.requested_model], ["Prompt", config.prompt_version], ["Analysis key", item.analysis.analysis_key]]) {
     analysis.append(node("dt", "", label), node("dd", "", value || "Unknown"));
   }
-  sourceCol.append(disclosure("Analysis provenance", analysis));
-  const raw = node("pre", "raw-output", item.original_ai_output); sourceCol.append(disclosure("Original model output", raw));
+  edit.append(disclosure("Analysis provenance", analysis));
+  const raw = node("pre", "raw-output", item.original_ai_output); edit.append(disclosure("Original model output", raw));
   const log = node("div"); log.id = "review-log"; renderEvents(log, item.review_page.items);
-  const logBox = disclosure("Review log", log, item.review_page.items.length > 0); sourceCol.append(logBox);
+  const logBox = disclosure("Review log", log, item.review_page.items.length > 0); edit.append(logBox);
   if (item.review_page.next_before_version) addOlderButton(log, item.review_page.next_before_version);
   body.append(edit, sourceCol); detail.append(body);
   const actions = node("footer", "review-actions");
@@ -170,8 +242,12 @@ function renderDetail() {
     hint.hidden = true;
     const latest = item.review_page.items[0];
     actions.append(node("p", "terminal-note", `${labels[item.review_state]}${latest ? " by " + latest.reviewer_name + " · Review time: " + date(latest.reviewed_at) : ""}. This review is read-only.`));
+    if (state.view === "review" && state.filter === "pending") {
+      const next = node("button", "button primary", "Review next proposal"); next.type = "button"; next.id = "review-next";
+      next.addEventListener("click", () => step(1)); actions.append(next);
+    }
   }
-  detail.append(actions);
+  detail.append(actions); updateStepper();
 }
 function renderEvents(container, events) {
   if (!events.length && !container.children.length) container.append(node("p", "field-help", "No review has been recorded yet."));
@@ -228,6 +304,12 @@ async function persistReview(action, retry = false) {
     notice(committed ? "The review was saved, but the refreshed view could not be loaded. Retry the same action or reload latest." : error.message, true, Boolean(state.uncertain));
   } finally { setBusy(false); }
 }
+// The timeline shows either the map or the records, so neither has to be scrolled past to reach the other.
+function showTimelineMode(mode) {
+  $("#timeline-graph").hidden = mode !== "map";
+  $(".workbench").hidden = mode === "map";
+  document.querySelectorAll("[data-mode]").forEach((button) => button.setAttribute("aria-pressed", String(button.dataset.mode === mode)));
+}
 async function changeView(view, filter = "pending") {
   if (!canLeave()) return;
   ++state.loadToken;
@@ -239,7 +321,11 @@ async function changeView(view, filter = "pending") {
   $("#page-description").textContent = timeline ? "Approved records ordered by earliest linked commit time. Undated records appear last; source time is not a verified decision date." : history ? "Reviewed decisions with their original sources and preserved review records." : auxiliary ? "Explore saved decisions and the state of source updates." : "Check the evidence, refine the proposal, and decide what enters the history.";
   $("#breadcrumb").textContent = $("#queue-title").textContent = view === "review" ? "Review inbox" : titles[view];
   $("#filters").hidden = history || timeline;
-  $(".workbench").hidden = auxiliary;
+  $("#timeline-mode").hidden = !timeline;
+  showTimelineMode(timeline ? "map" : null);
+  if (auxiliary) $(".workbench").hidden = true;
+  window.scrollTo(0, 0);
+  if (timeline) loadGraph();
   $("#questions-panel").hidden = view !== "questions";
   $("#tasks-panel").hidden = view !== "tasks";
   document.querySelectorAll("[data-state]").forEach((button) => { const active = button.dataset.state === filter; button.classList.toggle("selected", active); button.setAttribute("aria-pressed", String(active)); });
@@ -254,5 +340,9 @@ $("#refresh").addEventListener("click", () => changeView(state.view, state.filte
 $("#load-more").addEventListener("click", () => loadList(true).catch((error) => notice(error.message, true)));
 $("#retry-action").addEventListener("click", () => persistReview(null, true));
 $("#reload-action").addEventListener("click", async () => { if (state.current && canLeave()) await select(state.current.id, true); });
+document.querySelectorAll("[data-mode]").forEach((button) => button.addEventListener("click", () => showTimelineMode(button.dataset.mode)));
+$("#open-record").addEventListener("click", () => { showTimelineMode("records"); renderList(); window.scrollTo(0, 0); });
+$("#to-top").addEventListener("click", () => window.scrollTo(0, 0));
+window.addEventListener("scroll", () => { $("#to-top").hidden = window.scrollY < 500; }, {passive: true});
 window.addEventListener("beforeunload", (event) => { if (state.dirty || state.uncertain || state.taskUncertain) { event.preventDefault(); event.returnValue = ""; } });
 changeView("review");

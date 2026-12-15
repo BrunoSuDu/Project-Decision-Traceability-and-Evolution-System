@@ -2,13 +2,14 @@
 
 import argparse
 import json
-import logging
 import signal
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
 from review_app.database import make_engine
+
+from .logging_setup import RequestLogContextMiddleware, configure_logging
 
 
 def make_answerer(config):
@@ -39,9 +40,17 @@ def build_app(config=None):
     services = Services(answerer=make_answerer(config), tasks=RuntimeTaskService(engine, config),
                         configuration_reference=config.config_reference)
     import os
+    from starlette.middleware import Middleware
+
     settings = Settings(config.database_url, os.environ.get("REVIEWER_ID", "local-reviewer"),
                         os.environ.get("REVIEWER_NAME", "Local reviewer"))
-    return create_app(settings, services)
+    app = create_app(settings, services)
+    # Run after review_app's local_boundary (which sets request.state.request_id) and before
+    # ExceptionMiddleware/route handlers so task service and error logs carry request_id.
+    app.user_middleware.append(Middleware(RequestLogContextMiddleware,
+                                          config_reference=config.config_reference))
+    app.middleware_stack = None
+    return app
 
 
 def main(argv=None):
@@ -55,10 +64,14 @@ def main(argv=None):
     parser.add_argument("--once", action="store_true", help="worker: process at most one task, then exit")
     parser.add_argument("--max-age", type=int, default=120, help="healthcheck: max heartbeat age in seconds")
     args = parser.parse_args(argv)
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+    try:
+        config = RuntimeConfig.from_env()
+        configure_logging(config.log_format, config.log_level)
+    except RuntimeError as exc:
+        print(f"Configuration error: {exc}", file=sys.stderr)
+        return 2
 
     if args.command == "healthcheck":
-        config = RuntimeConfig.from_env()
         try:
             stamp = Path(config.heartbeat_path).read_text(encoding="utf-8")
             age = (datetime.now(timezone.utc) - datetime.fromisoformat(stamp)).total_seconds()
@@ -66,10 +79,10 @@ def main(argv=None):
             return 1
         return 0 if age <= args.max_age else 1
 
-    config = RuntimeConfig.from_env()
     if args.command == "web":
         import uvicorn
-        uvicorn.run(build_app(config), host=args.host, port=args.port, log_level="info")
+        uvicorn.run(build_app(config), host=args.host, port=args.port,
+                    log_config=None, log_level=config.log_level.lower())
         return 0
 
     engine = make_engine(config.database_url)
@@ -96,8 +109,9 @@ def main(argv=None):
             print(json.dumps({"result": worker.run_once()}))
             return 0
 
-        def stop(signum, _frame):
-            logging.getLogger("task_runtime").info("Signal %s received; stopping after the current unit", signum)
+        def stop(_signum, _frame):
+            # Only set a flag: logging here could re-enter a stream write the main thread is doing.
+            # The worker finishes the current unit, then logs that it stopped.
             worker.stopping = True
         signal.signal(signal.SIGTERM, stop)
         signal.signal(signal.SIGINT, stop)

@@ -210,9 +210,60 @@ def commit_evidence(commit, repo_id, branch, settings, synthetic):
     return records
 
 
+def document_units(documents, repo_id, branch, synthetic):
+    """Build B-shaped evidence and one change set per imported document."""
+    units = []
+    all_evidence = []
+    splitter = documents["splitter"]
+    for doc in documents.get("imported", []):
+        revision = doc["revision"]
+        source_time = doc["source_time"]
+        path = doc["path"]
+        evidence = []
+        for chunk in doc["chunks"]:
+            evidence.append(_with_id("doc", revision, {
+                "repo_id": repo_id,
+                "branch": branch,
+                "revision": revision,
+                "source_time": source_time,
+                "synthetic": synthetic,
+                "kind": "document",
+                "locator": {
+                    "commit": revision,
+                    "path": path,
+                    "heading": chunk["heading"],
+                    "lines": list(chunk["lines"]),
+                },
+                "content": chunk["content"],
+                "availability": "available",
+                "limitation": None,
+            }))
+        change_set = {
+            "id": "cs-" + canonical_digest({
+                "kind": "document",
+                "repo_id": repo_id,
+                "branch": branch,
+                "path": path,
+                "revision": revision,
+                "splitter": splitter,
+                "synthetic": synthetic,
+            })[:24],
+            "repo_id": repo_id,
+            "branch": branch,
+            "commits": [{"revision": revision, "source_time": source_time}],
+            "explicit_references": [],
+            "evidence_ids": [e["id"] for e in evidence],
+            "synthetic": synthetic,
+        }
+        change_set["input_digest"] = input_digest(change_set, evidence)
+        units.append({"change_set": change_set, "grouping": {"name": "selected-document", "version": "1"}})
+        all_evidence.extend(evidence)
+    return units, all_evidence
+
+
 # --- Units ---------------------------------------------------------------------------------
 
-def build_units(extraction, repo_id, strategies=None, parser=None, synthetic=False):
+def build_units(extraction, repo_id, strategies=None, parser=None, synthetic=False, documents=None):
     """Build B-shaped evidence and change sets from an extract_commits.py export."""
     parser = parser or ReferenceParser()
     strategies = strategies if strategies is not None else default_strategies(parser)
@@ -236,7 +287,8 @@ def build_units(extraction, repo_id, strategies=None, parser=None, synthetic=Fal
         change_set["input_digest"] = input_digest(change_set, evidence)
         units.append({"change_set": change_set, "grouping": strategy.describe()})
 
-    return {
+    all_evidence = [e for c in extraction["commits"] for e in evidence_by_commit[c["sha"]]]
+    result = {
         "format": "a-analysis-units",
         "format_version": FORMAT_VERSION,
         "contract": "B AnalysisInput 0.1 (proposed): EvidenceInput and ChangeSetInput shapes",
@@ -250,8 +302,18 @@ def build_units(extraction, repo_id, strategies=None, parser=None, synthetic=Fal
         "extraction_settings": extraction.get("settings"),
         "grouping": {"references": parser.describe(), "strategies": [s.describe() for s in strategies]},
         "units": units,
-        "evidence": [e for c in extraction["commits"] for e in evidence_by_commit[c["sha"]]],
+        "evidence": all_evidence,
     }
+    if documents is not None and documents.get("selected"):
+        doc_units, doc_evidence = document_units(documents, repo_id, branch, synthetic)
+        units.extend(doc_units)
+        all_evidence.extend(doc_evidence)
+        result["documents"] = {
+            "selected": list(documents["selected"]),
+            "not_imported": [{"path": item["path"], "reason": item["reason"]}
+                             for item in documents.get("not_imported", [])],
+        }
+    return result
 
 
 def main():

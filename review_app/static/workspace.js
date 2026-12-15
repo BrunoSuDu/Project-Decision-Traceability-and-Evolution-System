@@ -35,7 +35,7 @@ async function askQuestion(event) {
   const question = $("#question-text").value.trim();
   if (!question) return;
   state.busy = true; $("#ask-question").disabled = true;
-  const result = $("#question-result"); result.replaceChildren(node("p", "", "Reading approved evidence…"));
+  const result = $("#question-result"); result.scrollTop = 0; result.replaceChildren(node("p", "", "Reading approved evidence…"));
   try {
     const {data} = await api("/api/v1/questions", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({question})});
     result.replaceChildren(node("h3", "", {answered: "Answer", insufficient_evidence: "No answer in the approved history", empty_history: "No approved history yet", context_limit: "Approved context exceeds the local limit"}[data.status]));
@@ -113,8 +113,10 @@ function renderAttempts(target, page, append = false) {
 }
 async function selectTask(id) {
   const {data} = await api("/api/v1/tasks/" + encodeURIComponent(id));
+  const changed = tasksState.current?.id !== id;
   tasksState.current = data; renderTasks();
-  const detail = $("#task-detail"); detail.replaceChildren(node("h3", "", data.kind + " · " + data.state));
+  const detail = $("#task-detail"); if (changed) detail.scrollTop = 0;
+  detail.replaceChildren(node("h3", "", data.kind + " · " + data.state));
   for (const [label, value] of [["Task", data.id], ["Version", data.version], ["Target revision", data.target_revision], ["Manifest", data.manifest_id], ["Configuration digest", data.config_digest], ["Completed / required units", `${data.completed_units ?? "Unknown"} / ${data.required_units ?? "Unknown"}`], ["Queued", date(data.queued_at)], ["Started", date(data.started_at)], ["Finished", date(data.finished_at)]]) detailLine(detail, label, value);
   if (data.synthetic) detail.append(node("p", "coverage-notice", "Synthetic test task; no real worker execution."));
   if (data.error) detail.append(node("p", "coverage-notice", data.error));

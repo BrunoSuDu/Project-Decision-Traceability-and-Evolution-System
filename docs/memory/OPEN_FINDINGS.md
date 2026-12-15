@@ -68,3 +68,60 @@ Member-prefixed IDs (A-OF-nn) coexist with OF-01 through OF-25. The nine B entri
 | A-OF-12 | Integrated analysis with num_ctx 16384 on a 4 GiB GPU / 15 GiB RAM laptop: Ollama's `llama-server` was killed by the Linux OOM killer (about 5.3 GB RSS, 39% CPU offload); retry succeeded after closing other applications. Answers with thinking take 80–100 s | Observed 2026-11-13 | Document memory needs for small machines; consider a smaller num_ctx with a new SOURCE_CONFIG_ID; members A/C |
 | A-OF-13 | The worker container reports `unhealthy` during long model calls, because its heartbeat is written only between units and each unit took more than 120 s on this hardware | Observed 2026-11-13; no restart happens | Member C: heartbeat during long calls or a larger `--max-age` |
 
+
+## Kubernetes deployment entries, 2026-12-05 (Europe/London)
+
+Recorded on the task branch `feat/k8s-deployment` from develop 8d9520a, uncommitted. See the [session](sessions/2026-12-05-k8s-deployment.md) and [ADR-0004](../decisions/ADR-0004-kubernetes-deployment.md).
+
+| ID | Finding | Status | Next evidence / owner |
+| --- | --- | --- | --- |
+| A-OF-13a | 2026-12-05 addendum to A-OF-13: a daemon thread now rewrites the heartbeat every `WORKER_HEARTBEAT_SECONDS` (default 15), also during a model call. A unit test covers a slow provider; in minikube, with every scripted unit taking 150 s, the worker had 0 restarts after 210 s and a heartbeat 1.2 s old | Fixed in the working tree, uncommitted. Not repeated with a real model or under Compose | Repeat a real-model Compose run and check `docker compose ps` stays healthy; members A/C |
+| OF-26 | When `SOURCE_CONFIG_ID` changes while a task is Running, that task stays Running indefinitely: startup recovery selects only tasks of the current configuration (`task_runtime/worker.py`, `recover`). The Tasks page and `GET /api/v1/tasks/{id}` show only the current configuration's tasks, so the stuck task is invisible and cannot be retried there. Seen in minikube: the task of the replaced test configuration `k8s-test-slow` is still Running 0/3 in the database | Open; existing behaviour, applies to Compose as well. The runbook says to wait until no task is Running before changing configuration | Recover Running tasks of every configuration at startup (there is only one worker), or block configuration changes while a task runs; member C |
+| OF-27 | Pods cannot reach a model yet. Ollama on the Windows host did not answer on `localhost:11434`; from pods, `host.minikube.internal:11434` was refused and `host.docker.internal` was unreachable. No Ollama runs in the cluster | Open; Kubernetes defaults to the scripted provider | Either a host Ollama listening on all interfaces or an in-cluster Ollama with GPU access, then one real-model task; until then real-model runs use Compose |
+| OF-28 | The Kubernetes deployment ran on one Windows machine only, with a public sample repository (`octocat/Hello-World`) and the scripted provider | Partial evidence for AC-13, AC-17 and NFR-01 | The private project repository with a read-only token, update detection after a new commit (AC-08), and another member's reproduction (AC-17) |
+
+### Review entries, 2026-12-05 (Europe/London)
+
+After an independent AI review of the uncommitted Kubernetes work (findings and outcomes in the [session](sessions/2026-12-05-k8s-deployment.md#review-and-revision-same-day)).
+
+| ID | Finding | Status | Next evidence / owner |
+| --- | --- | --- | --- |
+| A-OF-13b | 2026-12-05 addendum to A-OF-13a: the review found that an unconditional heartbeat thread would also keep a stuck worker "healthy". The thread now refreshes the heartbeat only during a model call, for at most `ANALYZER_TIMEOUT` (or the scripted delay) plus 60 s; the main loop beats between tasks and before each unit; writes are atomic | Revised and unit-tested (slow call refreshed; no call or an over-budget call lets the heartbeat age; thread stops with the loop); slow scripted units re-checked in minikube. Not run with a real model | Repeat a real-model Compose run; members A/C |
+| OF-29 | PostgreSQL connections (`review_app/database.py`, `make_engine`) have no connect/statement timeout or keepalive, and A's extractor runs `git` without a timeout (`pipeline/extract_commits.py`). A hang there blocks the worker indefinitely | Open; existing behaviour. Under Kubernetes the liveness probe now restarts such a worker after about 4 to 4.5 minutes; under Compose nothing does | Add bounded timeouts in the owning modules; members B (database) and A (extractor), with C |
+| OF-30 | A task freezes its plan (every commit and diff of the branch, through A's extractor) before the first per-unit heartbeat, and no heartbeat is written meanwhile. For a large history this could outlast the liveness limit, so the worker would be restarted at the same point on every retry | Open; not reachable with the demonstration sources (this project's `develop` is under 1 MiB as a bare clone). Found in the second review, 2026-12-05 | A heartbeat during extraction (progress callback) or a longer limit before larger sources are used; members A/C |
+
+## Task-linked diagnostic logs entries, 2026-12-11 (Europe/London)
+
+Recorded on the task branch `feat/task-diagnostic-logs` from `feat/k8s-deployment` (`4a16e4d`), uncommitted. See the [session](sessions/2026-12-11-task-diagnostic-logs.md) and [ADR-0005](../decisions/ADR-0005-task-diagnostic-logs.md).
+
+| ID | Finding | Status | Next evidence / owner |
+| --- | --- | --- | --- |
+| OF-31 | Logs are emitted to process stderr only and have no central log store: container logs are lost when a Compose container is removed/recreated or a Kubernetes Pod is deleted/replaced, and Kubernetes keeps only the current and `--previous` container logs | Open; accepted for the single-host PoC (central log storage such as Loki is deferred as Not Now in ADR-0005) | Revisit after the course observability lecture or if retained post-mortem history across container/Pod replacements is needed; member C |
+| OF-32 | No runtime metrics (`/metrics`, Prometheus, Grafana dashboards or alerts) exist to measure worker throughput, unit latency trends or queue depth over time | Open; deferred as Not Now in ADR-0005 because SC-09 requires task-linked failure diagnosis rather than time-series metrics | Revisit after the course observability lecture or when a concrete operational question (for example "is the worker keeping up?") requires metrics; member C |
+| OF-33 | `review_app/database.py:107` (`make_engine`) calls `create_engine(...)` without `hide_parameters=True` (confirmed `engine.hide_parameters == False`). A SQLAlchemy `StatementError` traceback includes `[parameters: ...]`, which during `Task.plan`, `Evidence`, `AnalysisRun.original_ai_output` or `Candidate` writes can expose diffs, commit messages, raw model output or candidate text | Open in member B's module; `review_app/database.py` was not modified. As defense in depth, `task_runtime/logging_setup.py` hides `StatementError` bound parameters when formatting tracebacks in C's runtime logs | Proposed fix for member B: pass `hide_parameters=True` to `create_engine(...)` in `review_app/database.py:107` so standalone `review_app` and any non-`task_runtime` caller are protected too; member B |
+
+## Runtime monitoring entries, 2026-12-15 (Europe/London)
+
+Recorded on `feat/runtime-metrics`. OF-26 to OF-33 are on the unmerged Kubernetes and diagnostic-log branches.
+
+| ID | Finding | Status | Next evidence / owner |
+| --- | --- | --- | --- |
+| OF-34 | Analysing the same commits first with the scripted provider and then with a real model in one database fails with `immutable_change_set`, even under a new `SOURCE_CONFIG_ID`: the stored change set includes the `synthetic` label. Reproduced on 2026-12-15; a clean database succeeded | Open; it keeps synthetic and real data apart, but the error message does not say so. Workaround: one database per provider | Decide whether to refuse the mix at startup with a clear message; members B/C |
+| OF-35 | One analysis call to `qwen3.5:4b-q4_K_M` ran until the 300 s timeout on a small commit, as the first call after Ollama had unloaded the idle model. The task failed correctly and a retry of the same input completed in 20 s. Analysis calls set no output limit (`num_predict`), unlike answers (1500 tokens); whether the call generated endlessly or the GPU stalled is unknown. Seen once on 2026-12-15 | Open | Consider an output limit for analysis (changes the configuration digest) and keeping the model loaded during demonstrations; members A/C |
+| OF-36 | Planning a task takes time proportional to the whole history, even when every unit is reused: about 36 s for 67 one-file commits and 115 s for this repository's 26 units. The worker starts one Git process per commit step and per changed file; on a Windows bind mount each call took 121 ms, against 1 ms for a copy inside the container | Open | For demonstrations use a small source repository or keep the clone in a container volume (as the Kubernetes deployment does); later, plan only new commits; member C |
+
+## Failed-task configuration-change fix, 2026-12-15 (Europe/London)
+
+Recorded on `feat/document-import`. OF-36 is used on `integration/final-demo`.
+
+| ID | Finding | Status | Next evidence / owner |
+| --- | --- | --- | --- |
+| OF-37 | A latest `Failed` task blocked polling and manual Sync (`retry_required`) even after runtime settings changed (such as removing a failing path from `SOURCE_DOCUMENTS` or raising `ANALYZER_NUM_CTX`), while `retry()` still ran the old frozen manifest under mismatched settings unless `SOURCE_CONFIG_ID` was renamed | Fixed on `feat/document-import` (2026-12-15): `blocks_new_work()` in `task_runtime/service.py` (shared with `task_runtime/worker.py`) now checks `last.config_digest == config.config_digest`, and `retry()` returns HTTP 409 `task_configuration_changed` when settings changed after queuing (preserving prior idempotent receipts). Verified on SQLite (166 run, 162 passed, 4 skipped), PostgreSQL 17.10 (166/166) and an isolated 5-trial NFR-03 / 5-repeat NFR-02 Compose regression check | Team review before integrating into `develop`; member C |
+
+## Answer generation with the real model, 2026-12-15 (Europe/London)
+
+Recorded on `fix/answer-generation`.
+
+| ID | Finding | Status | Next evidence / owner |
+| --- | --- | --- | --- |
+| OF-38 | Questions returned 503 with `qwen3.5:4b-q4_K_M`: the model used the whole 1500-token output limit for thinking in 4 of 4 trials, so no answer was produced. All unit tests passed because they use a fake provider | Fixed in the working tree: no thinking, claims before status in the schema, then a second model call that checks every claim (`a-answer-prompts-v5`). Answers can still be wrong: 13 of 16 development questions were answered as expected, 1 was invented and 2 were mostly off topic | A (owner of the module) reviews the change; a labelled question set is needed before any accuracy claim |

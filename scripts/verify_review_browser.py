@@ -49,6 +49,14 @@ def main():
                 data["change_set"]["input_digest"] = digest(data["evidence"])
                 data["analysis_key"] = digest({"input": data["change_set"]["input_digest"], "config": data["config_digest"]})
                 item = AnalysisInput.model_validate(data)
+            if index == 0:  # One record with many evidence files, so that the navigation checks have something to scroll.
+                data = item.model_dump()
+                first = data["evidence"][0]
+                data["evidence"] += [{**first, "id": f"{first['id']}-{n}", "content": "\n".join(f"line {i}" for i in range(80))} for n in range(30)]
+                data["change_set"]["evidence_ids"] = [evidence["id"] for evidence in data["evidence"]]
+                data["change_set"]["input_digest"] = digest(data["evidence"])
+                data["analysis_key"] = digest({"input": data["change_set"]["input_digest"], "config": data["config_digest"]})
+                item = AnalysisInput.model_validate(data)
             store.store_analysis(item)
         engine.dispose()
         with socket.socket() as probe:
@@ -82,7 +90,40 @@ def main():
                     expect(page.locator("#count-pending")).to_have_text("3")
                     expect(page.locator("#sample-badge")).to_be_visible()
                     page.screenshot(path=str(output / "review-desktop.png"), full_page=True)
+                    # One screen: the page stays still, the columns scroll and the review buttons stay in view.
+                    for width, height in [(1500, 1100), (1366, 650), (1000, 700)]:
+                        page.set_viewport_size({"width": width, "height": height})
+                        assert page.evaluate("document.documentElement.scrollHeight <= innerHeight"), f"The page scrolls at {width}x{height}"
+                        expect(page.get_by_role("button", name="Approve decision", exact=True)).to_be_in_viewport()
+                    page.set_viewport_size({"width": 1366, "height": 650})
+                    total = page.locator(".evidence-card").count()
+                    assert total > 30
+                    expect(page.locator(".evidence-card[open]")).to_have_count(1)
+                    page.get_by_role("button", name="Expand all", exact=True).click()
+                    expect(page.locator(".evidence-card[open]")).to_have_count(total)
+                    page.locator(".source-column").hover()
+                    page.mouse.wheel(0, 3000)
+                    page.get_by_role("button", name="↑ Top", exact=True).click()
+                    assert page.evaluate("document.querySelector('.source-column').scrollTop") == 0
+                    page.get_by_role("button", name="Collapse all", exact=True).click()
+                    expect(page.locator(".evidence-card[open]")).to_have_count(0)
+                    expect(page.locator("#step-position")).to_have_text("1 of 3")
+                    expect(page.locator("#step-previous")).to_be_disabled()
+                    page.locator("#step-next").click()
+                    expect(page.locator("#step-position")).to_have_text("2 of 3")
+                    page.locator("#edit-title").fill("Unsaved wording")
+                    page.once("dialog", lambda dialog: dialog.dismiss())
+                    page.locator("#step-previous").click()
+                    expect(page.locator("#edit-title")).to_have_value("Unsaved wording")
+                    page.once("dialog", lambda dialog: dialog.accept())
+                    page.locator("#step-previous").click()
+                    expect(page.locator("#edit-title")).to_have_value("Run repository imports in a background worker")
                     page.set_viewport_size({"width": 390, "height": 844})
+                    expect(page.get_by_role("button", name="Approve decision", exact=True)).to_be_in_viewport()
+                    page.mouse.move(250, 100)
+                    page.mouse.wheel(0, 900)
+                    page.locator("#to-top").click()
+                    assert page.evaluate("scrollY") == 0
                     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), "Mobile layout overflows horizontally"
                     page.screenshot(path=str(output / "review-mobile.png"), full_page=True)
                     page.set_viewport_size({"width": 1500, "height": 1100})
@@ -107,7 +148,7 @@ def main():
                     expect(page.locator("#edit-title")).to_be_disabled()
                     page.locator("#retry-action").click()
                     expect(page.locator("#notice-text")).to_contain_text("Edits saved")
-                    expect(page.locator(".record-label")).to_have_text("PROPOSAL / VERSION 2")
+                    expect(page.locator(".record-label")).to_have_text("Version 2")
                     expect(page.locator("#review-log .review-event")).to_have_count(1)
                     assert page.request.get(base + "/api/v1/history").json()["data"] == []
                     expect(page.locator("#original-proposal")).to_contain_text("Unknown — no documented reason")
@@ -122,6 +163,8 @@ def main():
                     page.get_by_role("button", name="Approve decision", exact=True).click()
                     expect(page.locator("#notice-text")).to_contain_text("Decision approved")
                     expect(page.locator("#edit-title")).to_be_disabled()
+                    page.locator("#review-next").click()
+                    expect(page.locator("#edit-title")).to_have_value("Keep approved decisions in persistent storage")
                     page.locator("#nav-history").click()
                     expect(page.locator("#candidate-list .candidate-card")).to_have_count(1)
                     expect(page.locator("#edit-title")).to_have_value("Reviewed worker decision")
@@ -144,7 +187,7 @@ def main():
                     page.locator("#nav-history").click()
                     expect(page.locator("#candidate-list .candidate-card")).to_have_count(1)
                     assert not errors, errors
-                    print(json.dumps({"browser": "installed Chromium, headless", "passed": ["desktop/mobile layout", "lost-response retry exactly once", "stale edit conflict", "save remains pending", "approve-only history", "rejection", "reload persistence", "original/human provenance", "Unicode/unknown time", "source text is inert"], "javascript_errors": errors}))
+                    print(json.dumps({"browser": "installed Chromium, headless", "passed": ["desktop/mobile layout", "one-screen columns and visible review buttons", "record stepping keeps unsaved text", "next proposal after a decision", "lost-response retry exactly once", "stale edit conflict", "save remains pending", "approve-only history", "rejection", "reload persistence", "original/human provenance", "Unicode/unknown time", "source text is inert"], "javascript_errors": errors}))
                 finally:
                     browser.close()
         finally:

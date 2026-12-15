@@ -2,6 +2,7 @@
 
 import base64
 import json
+import logging
 import re
 from uuid import uuid4
 
@@ -12,8 +13,11 @@ from review_app.database import Candidate, now, sessions
 from review_app.identity import canonical_digest
 from review_app.storage import DomainError
 
+from .logging_setup import attach_context_filter
 from .schema import ACTIVE_STATES, SourceObservation, Task, TaskAttempt, TaskMutation, TaskUnit
 
+log = logging.getLogger("task_runtime.service")
+attach_context_filter(log)
 TASK_ID = re.compile(r"^[A-Za-z0-9_.:-]{1,128}$")
 ATTEMPT_PAGE = 25
 
@@ -52,6 +56,11 @@ def latest_task(session, config_reference, state=None):
     if state:
         query = query.where(Task.state == state)
     return session.scalar(query.order_by(Task.queued_at.desc(), Task.id.desc()).limit(1))
+
+
+def blocks_new_work(last, config):
+    """Failed work waits for an explicit retry, unless the settings have changed since it was queued."""
+    return last is not None and last.state == "Failed" and last.config_digest == config.config_digest
 
 
 class RuntimeTaskService:
@@ -128,6 +137,7 @@ class RuntimeTaskService:
     def sync(self, command):
         fingerprint = canonical_digest({"op": "sync", **command.model_dump()})
         for attempt in range(2):
+            queued_task_id = None
             try:
                 with self.sessions.begin() as session:
                     previous = self._receipt(session, command.mutation_id, "sync", fingerprint)
@@ -138,13 +148,19 @@ class RuntimeTaskService:
                         result = {"outcome": "already_active", "task_id": active.id, "task_version": active.version}
                     else:
                         last = latest_task(session, self.config.config_reference)
-                        if last is not None and last.state == "Failed":
+                        if blocks_new_work(last, self.config):
                             # Failed work waits for an explicit retry; a sync does not silently replace it.
                             result = {"outcome": "retry_required", "task_id": last.id, "task_version": last.version}
                         else:
                             task = create_task(session, self.config, "manual")
+                            queued_task_id = task.id
                             result = {"outcome": "queued", "task_id": task.id, "task_version": task.version}
-                    return self._remember(session, command.mutation_id, "sync", fingerprint, result)
+                    saved = self._remember(session, command.mutation_id, "sync", fingerprint, result)
+                if queued_task_id is not None:
+                    log.info("Queued %s (manual sync)", queued_task_id,
+                             extra={"event": "task_queued", "task_id": queued_task_id,
+                                    "config_reference": self.config.config_reference, "trigger": "manual"})
+                return saved
             except IntegrityError:
                 if attempt:  # a concurrent sync/poll won the unique active slot twice: report, don't loop
                     raise DomainError("task_conflict", "Another task action was recorded at the same time. Reload.", 409)
@@ -161,6 +177,10 @@ class RuntimeTaskService:
                 if task.state != "Failed" or task.version != command.expected_version:
                     raise DomainError("task_version_conflict", "Reload the failed task before retrying", 409,
                                       task_id=task_id, current_version=task.version, state=task.state)
+                if task.config_digest != self.config.config_digest:
+                    raise DomainError("task_configuration_changed",
+                                      "The settings changed after this task was queued. "
+                                      "Use Sync to start a task with the current settings.", 409, task_id=task_id)
                 changed = session.execute(update(Task).where(
                     Task.id == task_id, Task.state == "Failed", Task.version == command.expected_version,
                 ).values(state="Queued", version=task.version + 1, error=None, started_at=None, finished_at=None))
@@ -170,7 +190,11 @@ class RuntimeTaskService:
                 session.execute(update(TaskUnit).where(TaskUnit.task_id == task_id, TaskUnit.state == "failed")
                                 .values(state="pending"))
                 result = {"outcome": "queued", "task_id": task_id, "task_version": task.version + 1}
-                return self._remember(session, command.mutation_id, "retry", fingerprint, result)
+                saved = self._remember(session, command.mutation_id, "retry", fingerprint, result)
+            log.info("Retry requested for %s", task_id,
+                     extra={"event": "task_retry_requested", "task_id": task_id,
+                            "config_reference": self.config.config_reference, "outcome": "queued"})
+            return saved
         except IntegrityError as exc:
             raise DomainError("task_already_active", "Another task for this source is already queued or running", 409) from exc
 
@@ -203,6 +227,14 @@ class RuntimeTaskService:
                            "Answers cover only the analysed revision.")
         if completed is not None and completed.config_digest != self.config.config_digest:
             notices.append("The last complete analysis used a different configuration.")
+        plan_docs = (planned.plan.get("documents")
+                     if planned is not None and isinstance(planned.plan, dict) else None) or {}
+        not_imported = plan_docs.get("not_imported") or []
+        if not_imported:
+            details = ", ".join(f"{item['path']} ({item['reason']})" for item in not_imported)
+            noun = ("1 selected document was" if len(not_imported) == 1
+                    else f"{len(not_imported)} selected documents were")
+            notices.append(f"{noun} not imported: {details}.")
         notices.append("Pending review count covers all stored candidates in this PoC database.")
         known = observation is not None and not observation.error and completed is not None
         values = {"status": "known" if known else "unknown",

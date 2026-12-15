@@ -117,6 +117,9 @@ class AToBContractTests(unittest.TestCase):
 
         def model(step, prompt):
             seen.append(prompt)
+            if step == "answer_check":
+                return json.dumps({"checks": [{"claim": 1, "quote": "so that the deploy job does not retrain it",
+                                               "verdict": answer_questions.SUPPORTED}]})
             return json.dumps({"status": "answered", "limitation": None, "claims": [
                 {"text": "The model file is built so the deploy job does not retrain it.", "sources": ["E1"]},
                 {"text": "Unsupported statement.", "sources": ["E42"]}]})

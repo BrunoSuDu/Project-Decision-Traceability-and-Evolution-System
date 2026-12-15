@@ -41,8 +41,14 @@ def context():
     ], "coverage": {"notices": []}, "approved_total": 2, "truncated": False}
 
 
-def provider(reply):
-    return FakeProvider(lambda step, prompt: json.dumps(reply))
+def verdicts(*values):
+    return {"checks": [{"claim": number, "quote": "synthetic", "verdict": value} for number, value in enumerate(values, 1)]}
+
+
+def provider(reply, check=None):
+    """Scripted replies: the answer, then a check that confirms every claim unless one is given."""
+    check = check if check is not None else verdicts(*[answers.SUPPORTED] * answers.MAX_CLAIMS)
+    return FakeProvider(lambda step, prompt: json.dumps(check if step == "answer_check" else reply))
 
 
 class AnswerMapping(unittest.TestCase):
@@ -94,7 +100,7 @@ class AnswerMapping(unittest.TestCase):
         caveat, about = answers.HistoryAnswerer(fake).answer("How many parts?", context())["limitation"].split("\n\n")
         self.assertEqual(caveat, "Details for A and B are missing.")
         self.assertTrue(about.startswith(answers.ABOUT_MARKER))
-        self.assertIn("a-answer-prompts-v4", about)
+        self.assertIn("a-answer-prompts-v5", about)
         fake = provider({"status": "answered", "limitation": None,
                          "claims": [{"text": "The plan has three parts.", "sources": ["D1"]}]})
         self.assertTrue(answers.HistoryAnswerer(fake).answer("Parts?", context())["limitation"].startswith(answers.ABOUT_MARKER))
@@ -103,6 +109,29 @@ class AnswerMapping(unittest.TestCase):
         fake = FakeProvider(lambda step, prompt: "not json")
         with self.assertRaises(answers.AnswerFailure):
             answers.HistoryAnswerer(fake).answer("Why?", context())
+
+
+    def test_claims_the_check_does_not_confirm_are_removed(self):
+        reply = {"status": "answered", "limitation": None, "claims": [
+            {"text": "Every push is checked.", "sources": ["D1"]}, {"text": "The model was too big.", "sources": ["D1"]},
+            {"text": "Redis is used.", "sources": ["D1"]}, {"text": "Not mentioned by the check.", "sources": ["D1"]}]}
+        fake = provider(reply, verdicts(answers.SUPPORTED, "true_but_does_not_answer", "not_stated"))
+        result = answers.HistoryAnswerer(fake).answer("Why CI?", context())
+        self.assertEqual([claim["text"] for claim in result["claims"]], ["Every push is checked."])
+        self.assertIn("3 generated statement(s) were removed because a second check", result["limitation"])
+        self.assertEqual([call[0] for call in fake.calls], ["answer", "answer_check"])
+        self.assertIn("add CI so every push is checked", fake.calls[1][1])  # the check reads the same records
+        result = answers.HistoryAnswerer(provider(reply, verdicts(*["not_stated"] * 4))).answer("Why CI?", context())
+        self.assertEqual((result["status"], result["claims"]), ("insufficient_evidence", []))
+
+    def test_unreadable_check_fails_and_no_claims_need_no_check(self):
+        claims = {"status": "answered", "limitation": None, "claims": [{"text": "A.", "sources": ["D1"]}]}
+        for broken in ([], {"checks": [{"claim": 1}]}, {"checks": None}):
+            with self.assertRaises(answers.AnswerFailure):
+                answers.HistoryAnswerer(provider(claims, broken)).answer("Why?", context())
+        fake = provider({"status": "insufficient_evidence", "claims": [], "limitation": None})
+        answers.HistoryAnswerer(fake).answer("Why?", context())
+        self.assertEqual([call[0] for call in fake.calls], ["answer"])
 
 
 class AnswerPrompt(unittest.TestCase):
@@ -164,7 +193,9 @@ class AnswerPrompt(unittest.TestCase):
         answerer.answer("Why?", context())
         self.assertEqual(sent[0]["messages"][0]["content"], answers.ANSWER_SYSTEM_PROMPT)
         self.assertEqual(sent[0]["format"], answers.ANSWER_SCHEMA)
-        self.assertTrue(sent[0]["think"])
+        # The model must write its claims before it judges whether the question can be answered.
+        self.assertEqual(list(sent[0]["format"]["properties"]), ["claims", "limitation", "status"])
+        self.assertFalse(sent[0]["think"])
         self.assertEqual(sent[0]["options"]["num_predict"], answers.ANSWER_MAX_TOKENS)
 
 

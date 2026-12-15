@@ -12,7 +12,9 @@ snapshot of approved decisions only (review_app.projections.approved_context). T
   3. asks the model for claims that name their labels;
   4. turns each label back into B's exact citation (candidate id/version, review id,
      evidence id, revision, content digest), dropping unknown labels and any claim left
-     without a source.
+     without a source;
+  5. asks the model once more to compare each remaining claim with the same records, and
+     drops the claims it does not find there or that answer something else.
 
 If no claim keeps a valid source the result is "insufficient_evidence", never an
 unsupported answer. B validates the output again and rejects citations outside its
@@ -30,14 +32,14 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from analyze_units import OllamaProvider  # noqa: E402
 
-ANSWER_PROMPT_VERSION = "a-answer-prompts-v4"
-# Thinking roughly doubles the answer time (about 80 s instead of 38 s on a GTX 1650, 13 Nov 2026),
-# but without it the 4B model refused questions whose answer was stated in other words.
-ANSWER_THINK = True
-# Hard cap on generated tokens (thinking included). Prompt v3 once thought for over 10 minutes;
-# v4 stopped by itself after about 600 tokens in 95 s. At about 7 tokens/s on a GTX 1650 the
-# cap keeps a question under the default 300 s timeout; hitting it fails the answer visibly.
-ANSWER_MAX_TOKENS = 1500
+ANSWER_PROMPT_VERSION = "a-answer-prompts-v5"
+# v4 let the model think before answering. On 2026-12-15 it used the whole 1500-token cap for
+# thinking in 4 of 4 questions, so no answer was ever produced; a cap of 8000 took 48 to 102 s and
+# still failed once. Without thinking the 4B model refused every question while "status" came first
+# in the schema, because it had to judge before writing anything. Claims now come first, and the
+# separate check below replaces the thinking.
+ANSWER_THINK = False
+ANSWER_MAX_TOKENS = 1500  # per call; an answer that reaches it fails visibly
 MAX_CLAIMS = 20
 MAX_CITATIONS = 100
 EVIDENCE_CHARS = 1200          # per evidence record
@@ -54,15 +56,24 @@ ANSWER_SYSTEM_PROMPT = (
     "Use only the decisions and evidence you are given. Never guess a reason, date or person "
     "that the text does not state. Answer with JSON only.")
 
+# The order matters: Ollama generates the fields in this order.
 ANSWER_SCHEMA = {
-    "type": "object", "required": ["status", "claims", "limitation"],
+    "type": "object", "required": ["claims", "limitation", "status"],
     "properties": {
-        "status": {"enum": ["answered", "insufficient_evidence"]},
         "claims": {"type": "array", "items": {
             "type": "object", "required": ["text", "sources"],
             "properties": {"text": {"type": "string"},
                            "sources": {"type": "array", "items": {"type": "string"}}}}},
-        "limitation": {"type": ["string", "null"]}}}
+        "limitation": {"type": ["string", "null"]},
+        "status": {"enum": ["answered", "insufficient_evidence"]}}}
+
+SUPPORTED = "answers_the_question"
+CHECK_SCHEMA = {
+    "type": "object", "required": ["checks"],
+    "properties": {"checks": {"type": "array", "items": {
+        "type": "object", "required": ["claim", "quote", "verdict"],
+        "properties": {"claim": {"type": "integer"}, "quote": {"type": "string"},
+                       "verdict": {"enum": [SUPPORTED, "true_but_does_not_answer", "not_stated"]}}}}}}
 
 STOPWORDS = set("""a an and are as at be by did do does for from had has have how i in is it its
 of on or that the their them they this to was were what when where which who why will with
@@ -241,6 +252,29 @@ def parse_reply(text, labels):
     return claims, dropped, (limitation or "").strip() or None
 
 
+def build_check_prompt(question, prompt, claims):
+    """The same records the answer was written from, the question and the numbered claims."""
+    records = prompt[prompt.index("[D1]"):]
+    numbered = "\n".join(f"{number}. {claim['text']}" for number, claim in enumerate(claims, 1))
+    return (f"Records:\n{records}\n\nQuestion: {question}\n\nProposed claims:\n{numbered}\n\n"
+            "For every claim, copy into quote the words of the records that state it (empty when no record "
+            "states it). Then give the verdict. Be strict:\n"
+            f"- {SUPPORTED}: the records state the claim, and the claim gives what the question asks for;\n"
+            "- true_but_does_not_answer: the records state it, but it is about something else than the question asks;\n"
+            "- not_stated: the records do not state it, or it names something from the question that the records "
+            "never mention.")
+
+
+def parse_check(text, claims):
+    """Keep only claims the check confirmed; a claim it did not mention is not confirmed."""
+    try:
+        checks = json.loads(text or "")["checks"]
+        verdicts = {check["claim"]: check["verdict"] for check in checks}
+    except (ValueError, KeyError, TypeError) as error:
+        raise AnswerFailure("The check of the answer could not be read") from error
+    return [claim for number, claim in enumerate(claims, 1) if verdicts.get(number) == SUPPORTED]
+
+
 class HistoryAnswerer:
     """B's AnswerProvider port: answer(question, context) -> AnswerOutput-shaped dict."""
 
@@ -252,8 +286,8 @@ class HistoryAnswerer:
         if not num_ctx:
             return 20000
         # Same estimate as OllamaProvider (about 3 characters per token, 80% of the window),
-        # less the system prompt and room for the reply.
-        return max(2000, int(num_ctx * 0.8 * 3) - len(ANSWER_SYSTEM_PROMPT) - 3000)
+        # less the system prompt and room for the claims that the check repeats.
+        return max(2000, int(num_ctx * 0.8 * 3) - len(ANSWER_SYSTEM_PROMPT) - 6000)
 
     def answer(self, question, context):
         prompt, labels, included, total = build_prompt(question, context, self._budget())
@@ -264,11 +298,19 @@ class HistoryAnswerer:
                                   "so the model was not asked."}
         text, model = self.provider.generate("answer", prompt, ANSWER_SCHEMA)
         claims, dropped, model_note = parse_reply(text, labels)
+        unconfirmed = 0
+        if claims:
+            checked, _ = self.provider.generate("answer_check", build_check_prompt(question, prompt, claims), CHECK_SCHEMA)
+            confirmed = parse_check(checked, claims)
+            unconfirmed, claims = len(claims) - len(confirmed), confirmed
         if included < total:
             notes.append(f"The model was given the {included} most related of the {total} supplied approved "
                          "decisions, chosen by shared words.")
         if dropped:
             notes.append(f"{dropped} generated statement(s) named no supplied source and were removed.")
+        if unconfirmed:
+            notes.append(f"{unconfirmed} generated statement(s) were removed because a second check did not find "
+                         "them in the records or found that they answer something else.")
         describe = self.provider.describe() if hasattr(self.provider, "describe") else {}
         notes.append(f"Generated by {model or describe.get('requested_model', 'an unnamed model')} "
                      f"({ANSWER_PROMPT_VERSION}) from approved records only; it is not evidence and does not "

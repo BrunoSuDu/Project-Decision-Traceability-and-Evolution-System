@@ -22,7 +22,7 @@ from .contracts import ErrorEnvelope, ReviewInput
 from .database import initialize, make_engine
 from .integrations import (AttemptPage, QuestionInput, RetryInput, Services, SyncInput,
                            TaskAction, TaskDetail, TaskPage, answer_question, read_coverage)
-from .projections import timeline
+from .projections import GRAPH_DEFAULT_LIMIT, GRAPH_MAX_LIMIT, timeline, timeline_graph
 from .storage import DomainError, Store
 
 
@@ -152,6 +152,10 @@ def create_app(settings: Settings, services: Services | None = None):
     def timeline_page(request: Request, limit: int = Query(25, ge=1, le=100), cursor: str | None = Query(None, max_length=1024)):
         page = timeline(store, limit, cursor)
         return success(request, page["items"], next_cursor=page["next_cursor"], time_notice=page["time_notice"])
+
+    @app.get("/api/v1/timeline/graph")
+    def timeline_graph_view(request: Request, limit: int = Query(GRAPH_DEFAULT_LIMIT, ge=1, le=GRAPH_MAX_LIMIT)):
+        return success(request, timeline_graph(store, limit))
 
     @app.post("/api/v1/questions")
     def question(command: QuestionInput, request: Request):

@@ -221,3 +221,16 @@ Requester's Windows 11 PC, minikube v1.39.0 (docker driver, Kubernetes v1.37.0),
 Not run: the private project repository with a token, a new commit picked up by the fetch sidecar (AC-08), a real model (OF-27), another member's reproduction (AC-17 remains partial).
 
 Re-verification after an independent review, same day: image `iacd-runtime:k8s` with the revised heartbeat (bounded to model calls), sync script and manifests. All pods Running with 0 restarts; an idle worker pod stopped in 1.9 s (the previous sidecar ignored SIGTERM and waited for the grace period); 150 s scripted calls ran 230 s with 0 restarts and a 6.5 s-old heartbeat; a worker replaced during a running call recovered the task as Failed and a retry completed 3/3 (AC-13 again). Unit tests: 117 run, all passed, 4 skipped. Details in [ADR-0004](../decisions/ADR-0004-kubernetes-deployment.md#review-and-revision-2026-12-05).
+
+## B timeline graph, 2026-12-11 (Europe/London)
+
+Recorded in the [timeline graph session](../memory/sessions/2026-12-11-timeline-graph.md), worktree on `feat/timeline-graph` from develop 8d9520a, Windows / Python 3.10.11, SQLite. The graph extends AC-07 (FR-07) with the files each approved record's evidence names and the links between records that share them; see [contract 6.2](../architecture/B_DATA_AND_API_CONTRACT.md#62-timeline-graph).
+
+| Command | Result |
+| --- | --- |
+| `.venv/Scripts/python.exe -B -X utf8 -m unittest tests.test_timeline_graph -v` | 3 passed: approved-only order with undated last, files from diff/document evidence including a rename's old path, shared-file and same-change-set links, the common-file rule, truncation and limit validation, no common files for small histories |
+| `.venv/Scripts/python.exe -B -X utf8 scripts/verify_workspace_browser.py` | Passed with no JavaScript errors in headless Chrome over synthetic data: three graph nodes with the undated one last, selection by click and by keyboard opens the record's detail, no page overflow at 390 px, graph hidden outside the Timeline view |
+| `.venv/Scripts/python.exe -B -X utf8 scripts/export_b_contracts.py` | `b-api.openapi.json` regenerated with the new operation |
+| `.venv/Scripts/python.exe -B -X utf8 -m unittest discover -s tests -t .` | 114 run, all passed, 4 PostgreSQL-only skipped |
+
+Also observed, not a scripted check: the Web view over a scratch copy of the local manual A run's review database (this repository's own history; 5 approved and 2 rejected records, reviewed 2026-10-28) showed 6 links once README.md, OPEN_FINDINGS.md and PROJECT_STATE.md (named by all 5) were set aside; hovering a link listed its shared files and selecting a record opened its detail. Not run: PostgreSQL, Docker or Kubernetes, more than a handful of records, and a teammate's review of the design.

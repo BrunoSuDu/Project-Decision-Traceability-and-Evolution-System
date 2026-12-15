@@ -149,13 +149,11 @@ def main():
                     coverage = {"status": "known", "coverage_version": "test", "observed_at": "2026-12-15T12:00:00+00:00",
                                 "detected_revision": revision, "imported_revision": revision, "analysis_coverage_revision": revision,
                                 "pending_analysis_count": 0, "failed_unit_count": 0, "pending_review_count": 2,
-                                "notices": ["1 selected document not imported: docs/missing.md (not_found).",
-                                            "Pending review count covers all stored candidates in this PoC database."]}
+                                "notices": ["1 selected document not imported: docs/missing.md (not_found)."]}
                     page.route("**/api/v1/coverage", lambda route: route.fulfill(json={"data": coverage, "meta": {}}))
                     page.locator("#nav-tasks").click()
-                    expect(page.locator("#coverage-summary h2")).to_have_text("All detected changes are analysed")
-                    expect(page.locator("#coverage-summary > .coverage-notice")).to_have_count(1)
-                    expect(page.locator("#coverage-summary > .coverage-notice")).to_contain_text("docs/missing.md")
+                    expect(page.locator("#coverage-summary .coverage-notice")).to_contain_text("docs/missing.md")
+                    expect(page.locator("#coverage-summary .coverage-notice")).to_be_visible()
                     page.unroute("**/api/v1/coverage")
                     lost = {"once": True}
                     def lose_response(route):

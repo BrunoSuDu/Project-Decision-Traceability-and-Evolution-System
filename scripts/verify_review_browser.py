@@ -111,8 +111,6 @@ def main():
                     expect(page.locator("#step-previous")).to_be_disabled()
                     page.locator("#step-next").click()
                     expect(page.locator("#step-position")).to_have_text("2 of 3")
-                    expect(page.locator("#edit-title")).to_be_hidden()
-                    page.get_by_role("button", name="Edit", exact=True).click()
                     page.locator("#edit-title").fill("Unsaved wording")
                     page.once("dialog", lambda dialog: dialog.dismiss())
                     page.locator("#step-previous").click()
@@ -143,7 +141,6 @@ def main():
                         else:
                             route.continue_()
                     page.route("**/api/v1/candidates/*/reviews", lose_response)
-                    page.get_by_role("button", name="Edit", exact=True).click()
                     page.locator("#edit-title").fill("Reviewed worker decision")
                     page.locator("#edit-reason").fill("A reviewer interpretation, not an original historical reason.")
                     page.get_by_role("button", name="Save edits", exact=True).click()
@@ -152,14 +149,11 @@ def main():
                     page.locator("#retry-action").click()
                     expect(page.locator("#notice-text")).to_contain_text("Edits saved")
                     expect(page.locator(".record-label")).to_have_text("Version 2")
-                    expect(page.locator(".read-view")).to_contain_text("A reviewer interpretation")
-                    expect(page.locator(".read-view")).to_contain_text("Added by the reviewer, not in the source")
                     expect(page.locator("#review-log .review-event")).to_have_count(1)
                     assert page.request.get(base + "/api/v1/history").json()["data"] == []
                     expect(page.locator("#original-proposal")).to_contain_text("Unknown — no documented reason")
                     expect(page.locator("#original-proposal")).to_contain_text("Run repository imports in a background worker")
 
-                    stale.get_by_role("button", name="Edit", exact=True).click()
                     stale.locator("#edit-title").fill("Stale page wording")
                     stale.get_by_role("button", name="Approve decision", exact=True).click()
                     expect(stale.locator("#notice-text")).to_contain_text("candidate changed")

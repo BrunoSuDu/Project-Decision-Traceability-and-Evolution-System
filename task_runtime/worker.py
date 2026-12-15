@@ -39,7 +39,7 @@ from . import pipeline_bridge as bridge
 from .logging_setup import (HEARTBEAT_CONTEXT_FIELDS, attach_context_filter,
                             current_log_context, log_context)
 from .schema import SourceObservation, Task, TaskAttempt, TaskUnit
-from .service import active_task, create_task, latest_task
+from .service import active_task, blocks_new_work, create_task, latest_task
 
 log = logging.getLogger("task_runtime.worker")
 attach_context_filter(log)
@@ -215,7 +215,7 @@ class Worker:
                         outcome = "already_active"
                     else:
                         last = latest_task(session, ref)
-                        if last is not None and last.state == "Failed":
+                        if blocks_new_work(last, self.config):
                             outcome, task_id = "retry_required", last.id
                         else:
                             done = latest_task(session, ref, "Completed")
@@ -304,6 +304,20 @@ class Worker:
             for position, unit_id, key in rows:
                 session.add(TaskUnit(task_id=task_id, unit_id=unit_id, position=position, analysis_key=key,
                                      state="pending"))
+        evidence_by_id = {e["id"]: e for e in plan["evidence"]}
+        for unit in plan["units"]:
+            if (unit.get("grouping") or {}).get("name") == "selected-document":
+                eids = unit["change_set"]["evidence_ids"]
+                first = evidence_by_id[eids[0]]
+                doc_path = first["locator"]["path"]
+                doc_rev = first["revision"]
+                log.info("Imported document %s at %s (%d chunk(s))", doc_path, doc_rev[:12], len(eids),
+                         extra={"event": "document_imported", "document_path": doc_path,
+                                "document_revision": doc_rev, "chunk_count": len(eids)})
+        for item in (plan.get("documents") or {}).get("not_imported") or []:
+            log.warning("Selected document %s was not imported (%s)", item["path"], item["reason"],
+                        extra={"event": "document_not_imported", "document_path": item["path"],
+                               "reason": item["reason"]})
         log.info("Froze %s: %d unit(s) at %s", task_id, len(rows), head[:12],
                  extra={"event": "plan_frozen", "units": len(rows), "target_revision": head,
                         "duration_ms": _elapsed_ms(started)})

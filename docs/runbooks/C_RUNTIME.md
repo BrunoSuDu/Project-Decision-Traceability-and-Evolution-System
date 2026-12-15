@@ -41,7 +41,7 @@ POLL_INTERVAL_SECONDS=60
 | Setting | Meaning |
 | --- | --- |
 | `SOURCE_REPO` | Local source path mounted read-only at `/repo`; `.` uses this program checkout, so no second clone is required |
-| `SOURCE_CONFIG_ID` | Stable logical configuration name used to scope tasks; use a new name when changing analysis settings after a failed task |
+| `SOURCE_CONFIG_ID` | Stable logical configuration name used to scope tasks; changing analysis settings after a failure starts new work under the same name |
 | `SOURCE_REPO_ID`, `SOURCE_BRANCH` | Recorded repository identifier and the local Git branch/ref to read |
 | `SOURCE_EXPECTED_HEAD` | Optional expected revision prefix; empty disables pinning |
 | `ANALYZER_PROVIDER` | `ollama` calls the model; `scripted` runs the real worker with synthetic AI output |
@@ -188,7 +188,7 @@ Task states are `Queued -> Running -> Completed | Failed`. Completed units commi
 | Invalid model output, provider unavailable or overlong prompt | Task fails with an error; completed units remain available in Review |
 | Same unit and requested configuration already completed | Analysis-key reuse avoids a model call and preserves human changes |
 | Sync while a task is active | `already_active`; only one queued/running task per configuration reference |
-| Latest task failed | Sync and polling return `retry_required` for that configuration reference |
+| Latest task failed | Under unchanged settings, Sync and polling return `retry_required`; changing settings and recreating Web and worker lets polling/Sync queue a new task, while retrying the old failed task is rejected (HTTP 409) |
 | Source path/ref unavailable | Observation/task exposes an error instead of claiming current coverage |
 | Database unavailable | Worker loop retries; the Web/API reports storage unavailable |
 
@@ -200,14 +200,7 @@ Update, 2026-12-05, on `feat/k8s-deployment` (uncommitted when recorded): the wo
 
 A estimates prompt size before sending it. On this project's `8cde777` history, context 8192 refused a roughly 20,749-character file prompt. Context 16384 allowed the later 20-unit run to finish. Larger contexts require more memory and do not solve arbitrary input sizes; automatic long-file chunking is not implemented.
 
-Do not change model/context and then Retry the old task: its frozen manifest and unit keys still describe the old settings, while the worker uses its current provider. A changed configuration also does not bypass the failed-task guard under the same reference. Use a new `SOURCE_CONFIG_ID` and recreate both Web and worker instead. For example, when moving from the failed `develop`/8192 configuration:
-
-~~~dotenv
-SOURCE_CONFIG_ID=develop-ctx16384
-ANALYZER_NUM_CTX=16384
-~~~
-
-Save these changes in `.env`, then use the configuration recreation command above. Clear any conflicting temporary shell values first. The new reference gives a correctly described new task; old results/attempts remain. A context change creates new analysis keys, so previous units are analysed again and Review may contain repeated proposals from both configurations. Semantic deduplication/supersession is not automatic.
+Update the setting in `.env` (for example raising `ANALYZER_NUM_CTX=16384`) and recreate both `web` and `worker` with the configuration recreation command above. You do not need to change `SOURCE_CONFIG_ID`: a failed task only blocks new work whose `config_digest` matches its own, so polling (or manual Sync) automatically queues a new task under the updated settings while preserving the old failed task and its attempts. Retrying the old failed task after settings have changed is refused with HTTP 409 (`task_configuration_changed`) so an old frozen manifest cannot run under mismatched settings; use Sync instead. Clear any conflicting temporary shell values first. A context change creates new analysis keys, so previous units are analysed again and Review may contain repeated proposals from both configurations. Semantic deduplication/supersession is not automatic.
 
 ## Start without Docker
 
@@ -232,3 +225,33 @@ The later real run used this project's local `develop` at `8cde777`, PostgreSQL 
 Remaining limits include one host/worker, JSON-frozen plans intended for small histories, no automatic remote fetch, global pending-review counts across configurations, incomplete full-system backup and real answering, and misleading UI wording for scripted tasks that says no real worker ran. Candidate quality still needs work: source quotations can exist without explaining a reason, proposals/open issues can be overstated as adopted decisions, and administrative/merge changes can create noisy duplicates. Group/source timestamps are not verified decision dates. Overall PoC acceptance and team approval of the proposed ADRs remain separate.
 
 Developer checks use `python -B -m unittest tests.test_c_runtime -v` or the full suite in [local operation](LOCAL_RUN.md); their results have the environment/revision scope recorded in the acceptance plan.
+
+## Selected versioned documents (`SOURCE_DOCUMENTS`), 2026-12-15
+
+Optional feature (disabled by default) implemented on `feat/document-import` (see [ADR-0007](../decisions/ADR-0007-selected-documents.md)). When `SOURCE_DOCUMENTS` is empty, behaviour and configuration digests are unchanged.
+
+### Configure `SOURCE_DOCUMENTS`
+
+Set `SOURCE_DOCUMENTS` in `.env` (for `compose.poc.yaml`) or `k8s/config.env` (for Kubernetes) as a comma-separated list of repository-relative POSIX paths (at most 20 paths), for example:
+
+~~~dotenv
+SOURCE_DOCUMENTS=docs/decisions/ADR-0001-web-worker-separation.md,docs/decisions/ADR-0003-c-task-execution.md
+~~~
+
+- Both `web` and `worker` must receive the same `SOURCE_DOCUMENTS` value because `web` uses `config_digest` to report coverage. Recreate both services after editing `.env` (`docker compose -f compose.poc.yaml --profile nvidia up -d --wait --no-build web worker`).
+- Path order does not affect `config_digest`. Absolute paths, drive letters, backslashes, leading `:`, `..`/`.`/empty segments, wildcards (`*`, `?`, `[`), duplicates and lists over 20 paths are rejected at startup.
+- Documents are read strictly from the frozen Git revision (never the working tree) and attributed to each file's last-modifying commit, so unrelated new commits do not re-analyse unchanged documents. Adding a document changes `config_digest` so polling automatically queues a sync while reusing all previously completed commit and document units.
+- A selected path that cannot be imported (`not_found`, `not_a_regular_file`, `not_text`, `empty`, or `too_large` over 60,000 characters) does not fail the task; it is logged as a `document_not_imported` WARNING and surfaced in the **Tasks & coverage** notices.
+- If a selected document repeatedly fails analysis, remove that path from `SOURCE_DOCUMENTS` and recreate both `web` and `worker`. Polling or manual Sync will then queue a new task under the updated configuration (no new `SOURCE_CONFIG_ID` needed) while reusing already-completed commit and document units.
+
+### Selection guidance
+
+- **Prefer** authored decision records such as ADRs (`docs/decisions/ADR-*.md`) or concise architecture documents that explicitly record choices made and their rationale.
+- **Avoid** selecting session records (`docs/memory/sessions/`), refreshed memory summaries (`PROJECT_STATE.md`), templates (`TEMPLATE.md`), diagnostic runbooks, AI-generated candidate/answer outputs or internal task logs. Selecting generated or operational notes introduces noise and risks circular citations (`AGENTS.md`).
+
+### Known limitations
+
+- Modifying a selected document updates its last-modifying commit, causing it to be re-analysed and potentially propose similar candidates again (no automatic supersession).
+- The same decision may be proposed both by a commit unit (that added or edited the document) and by the selected-document unit; reviewers resolve duplicates during Review.
+- Verified line numbers and verbatim reason quotes prove only that the cited passage exists at that revision, not that the AI's judgement about whether it is a decision or a reason is correct.
+- Standalone chat/discussion exports, PDF/Word parsing and browser uploads are not supported; curate discussions into a committed Markdown document if needed.

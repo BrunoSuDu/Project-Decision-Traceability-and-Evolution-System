@@ -58,6 +58,11 @@ def latest_task(session, config_reference, state=None):
     return session.scalar(query.order_by(Task.queued_at.desc(), Task.id.desc()).limit(1))
 
 
+def blocks_new_work(last, config):
+    """Failed work waits for an explicit retry, unless the settings have changed since it was queued."""
+    return last is not None and last.state == "Failed" and last.config_digest == config.config_digest
+
+
 class RuntimeTaskService:
     def __init__(self, engine, config):
         self.engine, self.config = engine, config
@@ -143,7 +148,7 @@ class RuntimeTaskService:
                         result = {"outcome": "already_active", "task_id": active.id, "task_version": active.version}
                     else:
                         last = latest_task(session, self.config.config_reference)
-                        if last is not None and last.state == "Failed":
+                        if blocks_new_work(last, self.config):
                             # Failed work waits for an explicit retry; a sync does not silently replace it.
                             result = {"outcome": "retry_required", "task_id": last.id, "task_version": last.version}
                         else:
@@ -172,6 +177,10 @@ class RuntimeTaskService:
                 if task.state != "Failed" or task.version != command.expected_version:
                     raise DomainError("task_version_conflict", "Reload the failed task before retrying", 409,
                                       task_id=task_id, current_version=task.version, state=task.state)
+                if task.config_digest != self.config.config_digest:
+                    raise DomainError("task_configuration_changed",
+                                      "The settings changed after this task was queued. "
+                                      "Use Sync to start a task with the current settings.", 409, task_id=task_id)
                 changed = session.execute(update(Task).where(
                     Task.id == task_id, Task.state == "Failed", Task.version == command.expected_version,
                 ).values(state="Queued", version=task.version + 1, error=None, started_at=None, finished_at=None))
@@ -218,6 +227,14 @@ class RuntimeTaskService:
                            "Answers cover only the analysed revision.")
         if completed is not None and completed.config_digest != self.config.config_digest:
             notices.append("The last complete analysis used a different configuration.")
+        plan_docs = (planned.plan.get("documents")
+                     if planned is not None and isinstance(planned.plan, dict) else None) or {}
+        not_imported = plan_docs.get("not_imported") or []
+        if not_imported:
+            details = ", ".join(f"{item['path']} ({item['reason']})" for item in not_imported)
+            noun = ("1 selected document was" if len(not_imported) == 1
+                    else f"{len(not_imported)} selected documents were")
+            notices.append(f"{noun} not imported: {details}.")
         notices.append("Pending review count covers all stored candidates in this PoC database.")
         known = observation is not None and not observation.error and completed is not None
         values = {"status": "known" if known else "unknown",

@@ -44,3 +44,14 @@ Retry currently freezes the old manifest/keys but uses the running worker's prov
 ## Validation
 
 See `tests/test_c_runtime.py` and the [C session](../memory/sessions/2026-10-28-c-runtime.md): lifecycle, idempotent sync, single active task, zero-candidate success, unchanged-source no-op, new-commit detection with only the new unit analysed, approved edit preserved, failed-unit retry resuming without duplicates, interrupted-task recovery with stale-attempt refusal, safe source errors, read-only source, Web composition and two configurations.
+
+## Update, 2026-12-15 (Europe/London): failed tasks block only matching settings
+
+Previously, any latest `Failed` task caused both `poll_once()` and `sync()` to return `retry_required` even after the operator changed settings (such as `ANALYZER_NUM_CTX` or `SOURCE_DOCUMENTS`), while `retry()` still ran against the old frozen manifest and could execute mismatched provider settings against old unit keys. That left a repeatedly failing document able to stall future commits until `SOURCE_CONFIG_ID` was renamed, and contradicted section 5.3 of [B_DATA_AND_API_CONTRACT.md](../architecture/B_DATA_AND_API_CONTRACT.md) ("Configuration or source changes create different work").
+
+`task_runtime/service.py` (`blocks_new_work`) and `task_runtime/worker.py` (`poll_once`) now scope the failed-task guard to matching `config_digest`:
+1. Unchanged settings after a failure still return `retry_required` (including when new commits arrive), preventing infinite retry loops.
+2. Changed settings let polling and manual Sync queue a new task under the same `SOURCE_CONFIG_ID`, leaving the old failed task, error, and attempt history intact and reusing already-completed analysis keys.
+3. `retry()` rejects retrying an old failed task whose `config_digest` no longer matches the running configuration with HTTP 409 (`task_configuration_changed`), directing the user to Sync while still honouring idempotent replays of already-committed retry `mutation_id` receipts.
+
+See **OF-37** in [OPEN_FINDINGS.md](../memory/OPEN_FINDINGS.md) and the [session](../memory/sessions/2026-12-15-failed-task-config-fix.md).

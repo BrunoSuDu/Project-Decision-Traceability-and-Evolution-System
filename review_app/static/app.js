@@ -142,7 +142,11 @@ function renderDetail() {
   if (item.synthetic) sourceCol.append(node("p", "synthetic-source", "Synthetic examples for demonstration; no real project history was analysed."));
   for (const evidence of item.evidence) {
     const card = node("div", "evidence-card"), top = node("div", "evidence-top");
-    top.append(node("strong", "", evidence.locator.path || evidence.locator.url || evidence.id), node("span", "", evidence.kind.replaceAll("_", " ")));
+    let label = evidence.locator.path || evidence.locator.url || evidence.id;
+    if (evidence.kind === "document" && Array.isArray(evidence.locator.lines) && evidence.locator.lines.length === 2) {
+      label += ` · lines ${evidence.locator.lines[0]}\u2013${evidence.locator.lines[1]}`;
+    }
+    top.append(node("strong", "", label), node("span", "", evidence.kind.replaceAll("_", " ")));
     card.append(top, node("pre", "evidence-code", evidence.content ?? "Source text unavailable."));
     if (evidence.limitation) card.append(node("div", "evidence-limit", evidence.availability + ": " + evidence.limitation));
     const meta = node("div", "evidence-meta");

@@ -198,6 +198,98 @@ class RuntimeTests(unittest.TestCase):
         self.assertIn("invalid_output", done["attempts"]["items"][1]["error"])  # old error kept
         self.assertEqual(self.count(AnalysisRun), 3)
 
+    def test_failed_task_still_blocks_new_commit_when_settings_are_unchanged(self):
+        self.provider.fail_messages = {"feat: add the app entry point"}
+        action = self.sync("m-unchanged-1")
+        with self.assertLogs("task_runtime.worker", level="WARNING"):
+            self.assertEqual(self.worker.run_once(), "Failed")
+        self.commit("extra.py", "X = 1\n", "feat: commit after failure")
+        self.assertEqual(self.worker.poll_once(), "retry_required")
+        sync_again = self.sync("m-unchanged-2")
+        self.assertEqual(sync_again["outcome"], "retry_required")
+        self.assertEqual(sync_again["task_id"], action["task_id"])
+        self.assertEqual(self.count(Task), 1)
+
+    def test_changed_settings_allow_poll_to_queue_new_task_and_block_old_retry(self):
+        self.provider.fail_messages = {"feat: add the app entry point"}
+        first = self.sync("m-chg-poll-1")
+        with self.assertLogs("task_runtime.worker", level="WARNING"):
+            self.assertEqual(self.worker.run_once(), "Failed")
+        failed_before = self.task(first["task_id"])
+
+        # Change a digest-bearing setting under the same SOURCE_CONFIG_ID.
+        changed_config = replace(self.config, max_diff_lines=150)
+        changed_service = RuntimeTaskService(self.engine, changed_config)
+        changed_worker = Worker(self.engine, changed_config, CountingProvider())
+
+        # Retrying the old failed task under changed settings must be refused (409) without mutating it.
+        with self.assertRaises(Exception) as caught:
+            changed_service.retry(first["task_id"], RetryInput(mutation_id="r-stale-cfg",
+                                                               expected_version=failed_before["version"]))
+        self.assertEqual((caught.exception.status, caught.exception.code), (409, "task_configuration_changed"))
+        self.assertIn("Sync", caught.exception.message)
+        failed_after_retry_refusal = changed_service.detail(first["task_id"])
+        self.assertEqual((failed_after_retry_refusal["state"], failed_after_retry_refusal["version"]),
+                         ("Failed", failed_before["version"]))
+
+        # Polling under the new settings queues a new task and completes; old Failed task is untouched.
+        self.assertEqual(changed_worker.poll_once(), "queued")
+        self.assertEqual(changed_worker.run_once(), "Completed")
+        self.assertEqual(self.count(Task), 2)
+        old_task = changed_service.detail(first["task_id"])
+        self.assertEqual(old_task["state"], "Failed")
+        self.assertEqual(old_task["error"], failed_before["error"])
+        self.assertEqual(old_task["attempts"], failed_before["attempts"])
+
+    def test_changed_settings_allow_manual_sync_and_new_failure_stops_looping(self):
+        self.provider.fail_messages = {"feat: add the app entry point"}
+        first = self.sync("m-chg-sync-1")
+        with self.assertLogs("task_runtime.worker", level="WARNING"):
+            self.assertEqual(self.worker.run_once(), "Failed")
+
+        # Manual sync under changed settings queues a new task; if it also fails, polling stops looping.
+        changed_config = replace(self.config, max_diff_lines=150)
+        changed_service = RuntimeTaskService(self.engine, changed_config)
+        failing_worker = Worker(self.engine, changed_config,
+                                CountingProvider(fail_messages={"feat: add the app entry point"}))
+        second = changed_service.sync(SyncInput(mutation_id="m-chg-sync-2",
+                                                configuration_reference="fixture-source"))
+        self.assertEqual(second["outcome"], "queued")
+        self.assertNotEqual(second["task_id"], first["task_id"])
+        with self.assertLogs("task_runtime.worker", level="WARNING"):
+            self.assertEqual(failing_worker.run_once(), "Failed")
+        self.assertEqual(failing_worker.poll_once(), "retry_required")
+        self.assertEqual(changed_service.sync(SyncInput(mutation_id="m-chg-sync-3",
+                                                        configuration_reference="fixture-source"))["outcome"],
+                         "retry_required")
+        self.assertEqual(self.count(Task), 2)
+
+        # Changing settings again and using manual sync succeeds.
+        third_config = replace(self.config, max_diff_lines=100)
+        third_service = RuntimeTaskService(self.engine, third_config)
+        ok_worker = Worker(self.engine, third_config, CountingProvider())
+        third = third_service.sync(SyncInput(mutation_id="m-chg-sync-4",
+                                             configuration_reference="fixture-source"))
+        self.assertEqual(third["outcome"], "queued")
+        self.assertEqual(ok_worker.run_once(), "Completed")
+        self.assertEqual(self.count(Task), 3)
+
+    def test_retry_idempotency_receipt_survives_later_settings_change(self):
+        self.provider.fail_messages = {"feat: add the app entry point"}
+        action = self.sync("m-idem-1")
+        with self.assertLogs("task_runtime.worker", level="WARNING"):
+            self.assertEqual(self.worker.run_once(), "Failed")
+        failed = self.task(action["task_id"])
+
+        # Retry succeeds BEFORE settings change.
+        retry_cmd = RetryInput(mutation_id="r-idem-before-change", expected_version=failed["version"])
+        original_receipt = self.service.retry(action["task_id"], retry_cmd)
+        self.assertEqual(original_receipt["outcome"], "queued")
+
+        # After settings change, replaying the exact same mutation_id still returns the saved receipt.
+        changed_service = RuntimeTaskService(self.engine, replace(self.config, max_diff_lines=150))
+        self.assertEqual(changed_service.retry(action["task_id"], retry_cmd), original_receipt)
+
     def test_interrupted_task_is_recovered_and_stale_attempt_cannot_write(self):
         action = self.sync()
         task_id, fence, number = self.worker.claim()

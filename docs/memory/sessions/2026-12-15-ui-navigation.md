@@ -50,3 +50,12 @@ The requester reviewed three versions: the first removed the page scrolling; the
 
 - Not reviewed by a teammate. Not pushed.
 - Merge and demo results are recorded in PROJECT_STATE on `integration/final-demo`.
+
+## Later the same day: earlier layout restored
+
+- After seeing both versions, the requester preferred the layout from before the simplification, with better typography. The reading view, the Edit step, the single-sentence task page and the removal of the top bar and totals bar described above no longer apply.
+- Kept: one-screen columns, visible review buttons, collapsible evidence, record stepping, Review next proposal, and the Map / Records switch.
+- Typography: one scale in `rem` replaces many pixel sizes. Text to read or write is 16 px, titles 26 px, controls about 15 px, details about 13.5 px; from a window width of 1750 px everything grows by 9%. Uppercase spaced labels became plain headings, and labels are muted while their values use the main ink.
+- Candidate cards show the source date; the repository is named only when a list mixes repositories. Evidence headers show the file name with its folder on the right.
+- Both browser check scripts passed without JavaScript errors. Viewed at 2050 x 1010, 1440 x 800, 1366 x 650 and 390 x 844 in headless Chrome. No Python application code changed.
+- `integration/final-demo` had already merged the simplified version locally. The requester then authorized the commit and local merge of this version and the update of the local demo. Push and PR were not authorized.

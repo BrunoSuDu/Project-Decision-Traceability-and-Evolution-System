@@ -82,7 +82,7 @@ function renderGraph() {
   const index = new Map(nodes.map((item, i) => [item.id, i]));
   const links = data.links.map((link) => ({...link, a: index.get(link.source), b: index.get(link.target)}));
   summary.textContent = `${plural(nodes.length, "approved record")} · ${plural(links.length, "link")} · ${plural(lanes.length, "folder")}` +
-    (data.truncated ? ` · showing the first ${nodes.length} of ${data.approved_total}` : "") + " · placed by commit time, which may differ from the decision date";
+    (data.truncated ? ` · showing the first ${nodes.length} of ${data.approved_total}` : "");
   const height = GRAPH.laneY + lanes.length * GRAPH.laneHeight + 8;
   const svg = svgNode("svg", {width: layout.width, height, viewBox: `0 0 ${layout.width} ${height}`, role: "group",
     "aria-label": `Decision map with ${nodes.length} approved records ordered by source time and ${links.length} shared-file links`});

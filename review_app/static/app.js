@@ -17,7 +17,6 @@ function date(value) {
   const parsed = new Date(value);
   return Number.isNaN(parsed.getTime()) ? "Unknown" : parsed.toLocaleString("en-GB", {timeZone: "UTC", day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit"}) + " UTC";
 }
-function day(value) { const text = date(value); return text === "Unknown" ? text : text.slice(0, text.indexOf(",")); }
 function notice(message, error = false, uncertain = false) {
   $("#notice").hidden = !message;
   $("#notice").classList.toggle("error", error);
@@ -51,7 +50,7 @@ async function totals() {
   for (const name of ["pending", "approved", "rejected"]) $("#count-" + name).textContent = data.counts[name];
   $("#reviewer-name").textContent = data.reviewer.name;
   $("#sample-badge").hidden = !data.synthetic_only;
-  $("#analysis-summary").textContent = `${data.completed_analyses} analysed changes produced ${data.total} proposals.`;
+  $("#analysis-summary").textContent = `${data.total} proposals · ${data.completed_analyses} completed analyses`;
 }
 async function loadList(append = false) {
   const token = ++state.loadToken;
@@ -70,19 +69,17 @@ async function loadList(append = false) {
 }
 function renderList() {
   const list = $("#candidate-list"), scrolled = list.scrollTop, focused = document.activeElement?.closest?.(".candidate-card")?.dataset.id;
-  const mixed = state.view === "review" && state.filter === "all", repositories = new Set(state.items.map((item) => item.repo_id)).size;
+  const repositories = new Set(state.items.map((item) => item.repo_id)).size;  // Named on each card only when a list mixes them.
   list.replaceChildren();
   for (const item of state.items) {
     const card = node("button", "candidate-card" + (item.id === state.current?.id ? " active" : ""));
     card.type = "button"; card.dataset.id = item.id;
     card.setAttribute("aria-pressed", String(item.id === state.current?.id));
-    card.append(node("span", "card-title", item.title));
-    // Only what tells records apart: the state where states are mixed, the repository where there are several.
     const footer = node("div", "card-footer");
-    if (mixed) footer.append(node("span", "state " + item.review_state, labels[item.review_state]));
-    if (state.view !== "timeline") footer.append(node("span", "", item.source_time ? day(item.source_time) : "No source time"));
+    footer.append(node("i", "status-dot " + item.review_state), node("span", "", labels[item.review_state]));
+    if (state.view !== "timeline") footer.append(node("span", "card-repo", item.source_time ? date(item.source_time).split(",")[0] : "No source time"));
     if (repositories > 1) footer.append(node("span", "card-repo", item.repo_id));
-    if (footer.children.length) card.append(footer);
+    card.append(node("span", "card-title", item.title), footer);
     if (state.view === "timeline") card.append(node("p", "timeline-time", "Source: " + date(item.source_time)), node("p", "timeline-time", "Reviewed: " + date(item.reviewed_at)));
     card.addEventListener("click", () => openRecord(item.id)); list.append(card);
   }
@@ -151,34 +148,35 @@ function disclosure(title, content, open = false) {
 function renderDetail() {
   const item = state.current, terminal = item.review_state !== "pending";
   const detail = $("#detail"); detail.replaceChildren();
-  const heading = node("header", "detail-heading");
-  const summary = node("div", "source-line");
-  if (terminal || state.filter === "all") summary.append(node("span", "state " + item.review_state, labels[item.review_state]));
-  summary.append(node("span", "", "Source time: " + date(item.source_time)), node("span", "record-label", "Version " + item.version));
-  heading.append(node("h2", "", item.title), summary); detail.append(heading);
+  const heading = node("header", "detail-heading"), kicker = node("div", "detail-kicker");
+  const stepper = node("div", "stepper"); stepper.id = "stepper";
+  for (const [id, label, mark, delta] of [["step-previous", "Previous record", "‹", -1], ["step-next", "Next record", "›", 1]]) {
+    const button = node("button", "", mark); button.type = "button"; button.id = id; button.title = label; button.setAttribute("aria-label", label);
+    button.addEventListener("click", () => step(delta)); stepper.append(button);
+  }
+  const position = node("span", ""); position.id = "step-position"; stepper.insertBefore(position, stepper.lastChild);
+  kicker.append(node("span", "record-label", "Version " + item.version), node("span", "badge " + item.review_state, labels[item.review_state]), stepper);
+  const source = node("div", "source-line");
+  source.append(node("span", "", item.repo_id), node("code", "", item.branch), node("span", "", "· Source time: " + date(item.source_time)));
+  heading.append(kicker, node("h2", "", item.title), source); detail.append(heading);
   const body = node("div", "detail-body"), edit = node("section", "edit-section");
-  const human = (field) => item.field_origins[field] === "human_edit", reason = item.current_content.reason;
-  const read = node("div", "read-view");
-  const passage = (label, text, note) => {
-    const title = node("h3", "", label); if (note) title.append(node("span", "origin human", note));
-    read.append(title, text ? node("p", "", text) : node("p", "missing", "Not documented in the source."));
-  };
-  passage("What changed", item.current_content.description, human("description") ? "Edited by a person" : "");
-  passage("Why", reason.text, reason.status === "reviewer_supplied" ? "Added by the reviewer, not in the source" : human("reason") ? "Edited by a person" : "");
-  read.append(node("p", "byline", Object.values(item.field_origins).includes("human_edit") ? "Proposed by AI, then edited by a person." : "Proposed by AI."));
-  edit.append(read);
+  edit.append(node("h3", "section-label", "Your review"));
   const form = node("form"); form.id = "review-form";
   for (const [field, label, tag] of [["title", "Title", "input"], ["description", "What changed", "textarea"], ["reason", "Why it changed", "textarea"]]) {
     const wrapper = node("div", "field"), fieldLabel = node("label", "", label); fieldLabel.htmlFor = "edit-" + field;
+    const human = item.field_origins[field] === "human_edit";
+    fieldLabel.append(node("span", "origin" + (human ? " human" : ""), human ? "Human edit" : "AI proposal"));
     const input = node(tag); input.id = "edit-" + field; input.name = field; input.disabled = terminal;
     input.value = field === "reason" ? item.current_content.reason.text || "" : item.current_content[field];
     input.maxLength = field === "title" ? 240 : 20000; input.required = field !== "reason";
     if (field === "title") input.type = "text";
     if (field === "reason") input.placeholder = "Leave blank when the historical reason is unknown.";
-    input.addEventListener("input", () => { state.dirty = true; $("#action-hint").hidden = false; });
+    input.addEventListener("input", () => { state.dirty = true; $("#action-hint").textContent = "Unsaved changes"; });
     wrapper.append(fieldLabel);
+    if (field === "reason" && item.current_content.reason.status === "unknown") wrapper.append(node("div", "unknown-note", "Reason not documented in the source"));
+    if (field === "reason" && item.current_content.reason.status === "reviewer_supplied") wrapper.append(node("div", "unknown-note", "Reviewer-supplied explanation"));
     wrapper.append(input);
-    if (field === "reason") wrapper.append(node("p", "field-help", "A reason you add stays labelled as yours, not as source evidence."));
+    if (field === "reason") wrapper.append(node("p", "field-help", "Your explanation stays labelled as a human addition. Approval does not make it original source evidence."));
     form.append(wrapper);
   }
   form.addEventListener("submit", (event) => { event.preventDefault(); persistReview("save"); });
@@ -187,8 +185,9 @@ function renderDetail() {
   for (const [label, value] of [["Title", item.original_proposal.title], ["Description", item.original_proposal.description], ["Reason", item.original_proposal.reason.text || "Unknown — no documented reason"]]) {
     const row = node("div", "original-item"); row.append(node("strong", "", label), node("p", "", value)); original.append(row);
   }
-  const originalBox = disclosure("Original AI proposal", original); originalBox.id = "original-proposal";
-  const records = node("div"); records.append(originalBox);
+  // Until someone edits the record, the original has the same text as the fields above it.
+  const edited = Object.values(item.field_origins).includes("human_edit");
+  const originalBox = disclosure("Original AI proposal · preserved", original, edited); originalBox.id = "original-proposal"; edit.append(originalBox);
   const sourceCol = node("section", "source-column"), sourceHead = node("div", "source-head"), cards = [];
   sourceHead.append(node("h3", "section-label", `Source evidence (${item.evidence.length})`)); sourceCol.append(sourceHead);
   if (item.synthetic) sourceCol.append(node("p", "synthetic-source", "Synthetic examples for demonstration; no real project history was analysed."));
@@ -202,11 +201,11 @@ function renderDetail() {
       label += ` · lines ${evidence.locator.lines[0]}\u2013${evidence.locator.lines[1]}`;
     }
     const cut = evidence.locator.path ? label.lastIndexOf("/") + 1 : 0, kind = evidence.kind.replaceAll("_", " ");
-    top.title = kind; top.append(node("strong", "", label.slice(cut)), node("span", "", evidence.locator.path ? label.slice(0, Math.max(cut - 1, 0)) : kind));
+    top.title = kind; top.append(node("strong", "", label.slice(cut)), node("span", "", cut ? label.slice(0, cut - 1) : kind));
     card.append(top, node("pre", "evidence-code", evidence.content ?? "Source text unavailable."));
     if (evidence.limitation) card.append(node("div", "evidence-limit", evidence.availability + ": " + evidence.limitation));
     const meta = node("div", "evidence-meta");
-    meta.append(node("code", "", evidence.revision || "Unversioned export"), node("span", "", "Source time: " + date(evidence.source_time)));
+    meta.append(node("span", "", "Exact source revision"), node("code", "", evidence.revision || "Unversioned export"), node("p", "", "Source time: " + date(evidence.source_time)));
     card.append(meta); sourceCol.append(card);
   }
   if (cards.length > 2) {
@@ -226,46 +225,29 @@ function renderDetail() {
   for (const [label, value] of [["Repository", item.repo_id], ["Branch", item.branch], ["Revision", item.analysed_revision], ["Analysed at", date(item.analysis.analysed_at)], ["Model", config.requested_model], ["Prompt", config.prompt_version], ["Analysis key", item.analysis.analysis_key]]) {
     analysis.append(node("dt", "", label), node("dd", "", value || "Unknown"));
   }
-  const raw = node("pre", "raw-output", item.original_ai_output);
+  edit.append(disclosure("Analysis provenance", analysis));
+  const raw = node("pre", "raw-output", item.original_ai_output); edit.append(disclosure("Original model output", raw));
   const log = node("div"); log.id = "review-log"; renderEvents(log, item.review_page.items);
-  const logBox = disclosure("Review log", log, item.review_page.items.length > 0);
-  records.append(logBox, disclosure("Analysis provenance", analysis), disclosure("Original model output", raw));
-  edit.append(disclosure("Original proposal, review log and provenance", records));
+  const logBox = disclosure("Review log", log, item.review_page.items.length > 0); edit.append(logBox);
   if (item.review_page.next_before_version) addOlderButton(log, item.review_page.next_before_version);
   body.append(edit, sourceCol); detail.append(body);
-  const actions = node("footer", "review-actions"), stepper = node("div", "stepper"); stepper.id = "stepper";
-  for (const [id, label, mark, delta] of [["step-previous", "Previous record", "‹", -1], ["step-next", "Next record", "›", 1]]) {
-    const button = node("button", "", mark); button.type = "button"; button.id = id; button.title = label; button.setAttribute("aria-label", label);
-    button.addEventListener("click", () => step(delta)); stepper.append(button);
-  }
-  const position = node("span", ""); position.id = "step-position"; stepper.insertBefore(position, stepper.lastChild);
-  actions.append(stepper);
+  const actions = node("footer", "review-actions");
+  const hint = node("span", "action-hint", "Saving does not publish this record."); hint.id = "action-hint"; actions.append(hint);
   if (!terminal) {
-    const hint = node("span", "action-hint", "Unsaved changes"); hint.id = "action-hint"; hint.hidden = true; actions.append(hint);
-    const toggle = node("button", "button quiet", "Edit"); toggle.type = "button"; toggle.id = "edit-toggle";
-    toggle.addEventListener("click", () => {
-      if (!detail.classList.contains("editing")) { setEditing(true); $("#edit-description").focus(); }
-      else if (!state.dirty || window.confirm("Discard unsaved text?")) { state.dirty = false; renderDetail(); }
-    }); actions.append(toggle);
     for (const [action, label, css] of [["save", "Save edits", ""], ["reject", "Reject", "reject"], ["approve", "Approve decision", "primary"]]) {
       const button = node("button", "button " + css, label); button.type = "button"; button.dataset.action = action;
       button.addEventListener("click", () => persistReview(action)); actions.append(button);
     }
   } else {
+    hint.hidden = true;
     const latest = item.review_page.items[0];
-    actions.append(node("p", "terminal-note", `${labels[item.review_state]}${latest ? " by " + latest.reviewer_name + " · " + date(latest.reviewed_at) : ""}`));
+    actions.append(node("p", "terminal-note", `${labels[item.review_state]}${latest ? " by " + latest.reviewer_name + " · Review time: " + date(latest.reviewed_at) : ""}. This review is read-only.`));
     if (state.view === "review" && state.filter === "pending") {
       const next = node("button", "button primary", "Review next proposal"); next.type = "button"; next.id = "review-next";
       next.addEventListener("click", () => step(1)); actions.append(next);
     }
   }
-  detail.append(actions); setEditing(false); updateStepper();
-}
-// A record opens as text to read; the form appears only when the reviewer chooses to edit.
-function setEditing(on) {
-  $("#detail").classList.toggle("editing", on);
-  if ($("#edit-toggle")) $("#edit-toggle").textContent = on ? "Cancel" : "Edit";
-  if ($("[data-action=save]")) $("[data-action=save]").hidden = !on;
+  detail.append(actions); updateStepper();
 }
 function renderEvents(container, events) {
   if (!events.length && !container.children.length) container.append(node("p", "field-help", "No review has been recorded yet."));
@@ -290,7 +272,7 @@ function addOlderButton(log, before) {
 }
 function setBusy(value) {
   state.busy = value;
-  document.querySelectorAll("[data-action], #edit-toggle").forEach((button) => button.disabled = value || Boolean(state.uncertain));
+  document.querySelectorAll("[data-action]").forEach((button) => button.disabled = value || Boolean(state.uncertain));
   document.querySelectorAll("#review-form input, #review-form textarea").forEach((field) => field.disabled = value || Boolean(state.uncertain) || state.current?.review_state !== "pending");
   $("#retry-action").disabled = value;
 }
@@ -333,10 +315,11 @@ async function changeView(view, filter = "pending") {
   ++state.loadToken;
   state.view = view; state.filter = filter; state.current = null; state.dirty = false; state.uncertain = null;
   const history = view === "history", timeline = view === "timeline", auxiliary = ["questions", "tasks"].includes(view);
-  const titles = {review: "Decision review", history: "Approved history", timeline: "Decision timeline", questions: "Questions", tasks: "Source updates"};
+  const titles = {review: "Decision review", history: "Approved history", timeline: "Decision timeline", questions: "Questions & evidence", tasks: "Tasks & coverage"};
   for (const name of Object.keys(titles)) { $("#nav-" + name).classList.toggle("active", name === view); $("#nav-" + name).setAttribute("aria-current", name === view ? "page" : "false"); }
   $("#page-title").textContent = titles[view];
-  $("#queue-title").hidden = !(history || timeline);
+  $("#page-description").textContent = timeline ? "Approved records ordered by earliest linked commit time. Undated records appear last; source time is not a verified decision date." : history ? "Reviewed decisions with their original sources and preserved review records." : auxiliary ? "Explore saved decisions and the state of source updates." : "Check the evidence, refine the proposal, and decide what enters the history.";
+  $("#breadcrumb").textContent = $("#queue-title").textContent = view === "review" ? "Review inbox" : titles[view];
   $("#filters").hidden = history || timeline;
   $("#timeline-mode").hidden = !timeline;
   showTimelineMode(timeline ? "map" : null);
@@ -351,6 +334,7 @@ async function changeView(view, filter = "pending") {
 }
 $("#nav-review").addEventListener("click", () => changeView("review"));
 $("#nav-history").addEventListener("click", () => changeView("history"));
+document.querySelectorAll("[data-filter]").forEach((button) => button.addEventListener("click", () => changeView(button.dataset.filter === "approved" ? "history" : "review", button.dataset.filter)));
 document.querySelectorAll("[data-state]").forEach((button) => button.addEventListener("click", () => changeView("review", button.dataset.state)));
 $("#refresh").addEventListener("click", () => changeView(state.view, state.filter));
 $("#load-more").addEventListener("click", () => loadList(true).catch((error) => notice(error.message, true)));

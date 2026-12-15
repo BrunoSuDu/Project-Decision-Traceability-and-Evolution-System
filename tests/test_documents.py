@@ -806,6 +806,68 @@ class DocumentRuntimeEndToEndTests(_GitFixtureMixin, unittest.TestCase):
             cov = service.coverage(session)
         self.assertFalse(any("selected document" in n for n in cov["notices"]))
 
+    def test_removing_failing_document_recovers_via_poll_and_reuses_completed_units(self):
+        self.write_and_commit(
+            "docs/decisions/ADR-bad.md",
+            "# ADR-bad\n\nThis document always triggers malformed provider output.\n",
+            "docs: add failing document",
+        )
+        both_cfg = replace(self.config, documents=("docs/decisions/ADR-0001.md", "docs/decisions/ADR-bad.md"))
+
+        class FailBadDocProvider(ScriptedDemoProvider):
+            def __init__(self):
+                super().__init__()
+                self.calls = []
+
+            def generate(self, step, prompt, schema):
+                self.calls.append(step)
+                if step == "document_part" and "docs/decisions/ADR-bad.md" in prompt:
+                    return "not valid json", None
+                return super().generate(step, prompt, schema)
+
+        provider = FailBadDocProvider()
+        worker = Worker(self.engine, both_cfg, provider)
+        with self.capture_logs("json", "WARNING"):
+            self.assertEqual(worker.poll_once(), "queued")
+            self.assertEqual(worker.run_once(), "Failed")
+        # 3 commits + ADR-0001 succeeded (4 completed units), ADR-bad failed.
+        self.assertEqual(self.count(AnalysisRun), 4)
+        self.assertEqual(self.count(Candidate), 4)
+
+        # New commit arrives while settings still include ADR-bad -> polling stays blocked.
+        new_head = self.write_and_commit("extra.py", "VALUE = 42\n", "feat: new commit after document failure")
+        self.assertEqual(worker.poll_once(), "retry_required")
+
+        # Drop ADR-bad from SOURCE_DOCUMENTS under the same SOURCE_CONFIG_ID.
+        recovered_cfg = replace(both_cfg, documents=("docs/decisions/ADR-0001.md",))
+        recovered_provider = FailBadDocProvider()
+        recovered_worker = Worker(self.engine, recovered_cfg, recovered_provider)
+        recovered_service = RuntimeTaskService(self.engine, recovered_cfg)
+
+        self.assertEqual(recovered_worker.poll_once(), "queued")
+        self.assertEqual(recovered_worker.run_once(), "Completed")
+
+        tasks = recovered_service.list(10, None)["items"]
+        self.assertEqual(len(tasks), 2)
+        newest, oldest = tasks[0], tasks[1]
+        self.assertEqual(newest["state"], "Completed")
+        self.assertEqual(newest["target_revision"], new_head)
+        self.assertEqual((newest["completed_units"], newest["required_units"]), (5, 5))
+        self.assertEqual(oldest["state"], "Failed")
+
+        # Previously completed 4 units (3 earlier commits + ADR-0001) were reused; only the new commit ran.
+        self.assertEqual(
+            self.count(TaskUnit, TaskUnit.task_id == newest["id"], TaskUnit.reused.is_(True)),
+            4,
+        )
+        self.assertEqual(
+            self.count(TaskUnit, TaskUnit.task_id == newest["id"], TaskUnit.reused.is_(False)),
+            1,
+        )
+        self.assertNotIn("document_part", recovered_provider.calls)
+        self.assertEqual(self.count(AnalysisRun), 5)
+        self.assertEqual(self.count(Candidate), 5)
+
 
 if __name__ == "__main__":
     unittest.main()

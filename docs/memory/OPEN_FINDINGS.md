@@ -108,3 +108,11 @@ Recorded on `feat/runtime-metrics`. OF-26 to OF-33 are on the unmerged Kubernete
 | --- | --- | --- | --- |
 | OF-34 | Analysing the same commits first with the scripted provider and then with a real model in one database fails with `immutable_change_set`, even under a new `SOURCE_CONFIG_ID`: the stored change set includes the `synthetic` label. Reproduced on 2026-12-15; a clean database succeeded | Open; it keeps synthetic and real data apart, but the error message does not say so. Workaround: one database per provider | Decide whether to refuse the mix at startup with a clear message; members B/C |
 | OF-35 | One analysis call to `qwen3.5:4b-q4_K_M` ran until the 300 s timeout on a small commit, as the first call after Ollama had unloaded the idle model. The task failed correctly and a retry of the same input completed in 20 s. Analysis calls set no output limit (`num_predict`), unlike answers (1500 tokens); whether the call generated endlessly or the GPU stalled is unknown. Seen once on 2026-12-15 | Open | Consider an output limit for analysis (changes the configuration digest) and keeping the model loaded during demonstrations; members A/C |
+
+## Failed-task configuration-change fix, 2026-12-15 (Europe/London)
+
+Recorded on `feat/document-import`. OF-36 is used on `integration/final-demo`.
+
+| ID | Finding | Status | Next evidence / owner |
+| --- | --- | --- | --- |
+| OF-37 | A latest `Failed` task blocked polling and manual Sync (`retry_required`) even after runtime settings changed (such as removing a failing path from `SOURCE_DOCUMENTS` or raising `ANALYZER_NUM_CTX`), while `retry()` still ran the old frozen manifest under mismatched settings unless `SOURCE_CONFIG_ID` was renamed | Fixed on `feat/document-import` (2026-12-15): `blocks_new_work()` in `task_runtime/service.py` (shared with `task_runtime/worker.py`) now checks `last.config_digest == config.config_digest`, and `retry()` returns HTTP 409 `task_configuration_changed` when settings changed after queuing (preserving prior idempotent receipts). Verified on SQLite (166 run, 162 passed, 4 skipped), PostgreSQL 17.10 (166/166) and an isolated 5-trial NFR-03 / 5-repeat NFR-02 Compose regression check | Team review before integrating into `develop`; member C |

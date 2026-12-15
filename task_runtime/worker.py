@@ -39,7 +39,7 @@ from . import pipeline_bridge as bridge
 from .logging_setup import (HEARTBEAT_CONTEXT_FIELDS, attach_context_filter,
                             current_log_context, log_context)
 from .schema import SourceObservation, Task, TaskAttempt, TaskUnit
-from .service import active_task, create_task, latest_task
+from .service import active_task, blocks_new_work, create_task, latest_task
 
 log = logging.getLogger("task_runtime.worker")
 attach_context_filter(log)
@@ -215,7 +215,7 @@ class Worker:
                         outcome = "already_active"
                     else:
                         last = latest_task(session, ref)
-                        if last is not None and last.state == "Failed":
+                        if blocks_new_work(last, self.config):
                             outcome, task_id = "retry_required", last.id
                         else:
                             done = latest_task(session, ref, "Completed")

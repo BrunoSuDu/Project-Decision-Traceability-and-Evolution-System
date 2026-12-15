@@ -292,3 +292,18 @@ Working tree on `feat/document-import` atop `b46321c`, Windows 11, Python 3.10.1
 | Small-scale NFR-02 regression (`measure_nfr.py nfr02 --repeats 5`, `iacd-fix`) | 5/5 repeats completed, 80/80 units reused, 0 repeats with any stored-record change (`seconds`: 8.84–11.48 s, median 8.86 s); no approved edit was seeded in this regression check, so it checked record counts and reuse only |
 
 These 5-trial NFR-03 and 5-repeat NFR-02 runs are small-scale regression checks for OF-37 and are **not** combined with earlier formal NFR measurements.
+
+## Answer generation fix (OF-38) and end-to-end run, 2026-12-15 (Europe/London)
+
+Working tree on `fix/answer-generation` from `8befc8c`, Windows 11, Docker Compose project `iacd-e2e`, PostgreSQL 17, `qwen3.5:4b-q4_K_M`, `num_ctx=16384`, and a small sample repository made for the test. A script acted as the reviewer.
+
+| Check | Result and observed evidence |
+| --- | --- |
+| Before the fix | Both end-to-end questions returned 503 after about 22 s; 4 of 4 direct trials ended with an unreadable reply |
+| After the fix, 16 development questions | 13 as expected, 1 invented, 2 mostly off topic; 3.8 to 23.0 s for answered questions. The same questions were used while changing the prompt, so this is not an accuracy result |
+| End-to-end run | 11 of 11 steps passed: first import (5 units, including 1 document), review, update detection (3.6 s), timeline, question with an answer, question without an answer, repeated sync (6 of 6 reused), worker killed during analysis (Failed after 2.8 s, one Retry, 0 duplicates), model stopped, containers recreated, provenance and read-only source |
+| Full SQLite suite | 168 run, 164 passed, 4 PostgreSQL-only skipped |
+| Disposable PostgreSQL suite | 168 run, 168 passed |
+| Commit-unit regression (`demo-source` at `8d9520a`) | Unchanged: `26 4646fa30f2cfd46518150832fe9321dc` |
+
+Not run: Kubernetes, another machine, a labelled question set.

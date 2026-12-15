@@ -86,6 +86,7 @@ def main():
                     expect(page.locator("#candidate-list .candidate-card").first).to_contain_text("Reviewed:")
                     graph = page.locator("#timeline-graph")
                     expect(graph).to_be_visible()
+                    expect(page.locator(".workbench")).to_be_hidden()
                     expect(graph.locator("[data-node]")).to_have_count(3)
                     expect(page.locator("#graph-summary")).to_contain_text("3 approved records · 0 links · 2 folders")
                     expect(graph.locator("[data-node]").last).to_have_attribute("aria-label", re.compile("Source time Unknown"))
@@ -98,6 +99,11 @@ def main():
                     expect(page.locator("#detail h2")).to_have_text("Run repository imports in a background worker")
                     expect(graph.locator("[data-node]").first).to_be_focused()
                     page.screenshot(path=str(output / "timeline-desktop.png"), full_page=True)
+                    page.locator("#open-record").click()
+                    expect(graph).to_be_hidden()
+                    expect(page.locator("#detail h2")).to_be_visible()
+                    page.get_by_role("button", name="Map", exact=True).click()
+                    expect(graph).to_be_visible()
                     page.set_viewport_size({"width": 390, "height": 844})
                     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), "Timeline graph mobile overflow"
                     page.screenshot(path=str(output / "timeline-mobile.png"), full_page=True)
@@ -172,7 +178,7 @@ def main():
                     expect(page.locator("#question-result")).to_contain_text("answer service is not connected")
                     page.close()
                 assert not errors, errors
-                print(json.dumps({"passed": ["approved timeline with undated last", "timeline graph selection and keyboard", "cited synthetic answer", "invalid reference rejected", "four synthetic task states", "unknown coverage", "task lost-response retry", "failed attempt retained", "configured sync", "unconnected A/C states", "desktop/mobile layout"], "javascript_errors": errors}))
+                print(json.dumps({"passed": ["approved timeline with undated last", "timeline graph selection and keyboard", "timeline map/records switch", "cited synthetic answer", "invalid reference rejected", "four synthetic task states", "unknown coverage", "task lost-response retry", "failed attempt retained", "configured sync", "unconnected A/C states", "desktop/mobile layout"], "javascript_errors": errors}))
             finally:
                 browser.close()
 

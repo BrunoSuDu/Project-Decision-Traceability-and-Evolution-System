@@ -14,16 +14,32 @@ function coverageBox(target, coverage) {
   detailLine(target, "Pending analysis / failed / pending review", [coverage.pending_analysis_count, coverage.failed_unit_count, coverage.pending_review_count].map((x) => x ?? "Unknown").join(" / "));
   for (const message of coverage.notices) target.append(node("p", "coverage-notice", message));
 }
+// The questions a visitor asks first; the exact revisions stay one click away.
+function coverageOverview(coverage) {
+  const short = (revision) => revision ? revision.slice(0, 7) : "Unknown", count = (value) => String(value ?? "Unknown");
+  const complete = coverage.status === "known" && coverage.detected_revision && coverage.detected_revision === coverage.analysis_coverage_revision && coverage.pending_analysis_count === 0 && coverage.failed_unit_count === 0;
+  const headline = coverage.status !== "known" ? "Source coverage is unknown" : complete ? "All detected changes are analysed" : "Some changes are not analysed yet";
+  const facts = node("dl", "facts");
+  for (const [label, value] of [["Latest commit found", short(coverage.detected_revision)], ["Analysed up to", short(coverage.analysis_coverage_revision)], ["Waiting for analysis", count(coverage.pending_analysis_count)], ["Failed", count(coverage.failed_unit_count)], ["Waiting for review", count(coverage.pending_review_count)]]) {
+    const fact = node("div"); fact.append(node("dt", "", label), node("dd", "", value)); facts.append(fact);
+  }
+  const exact = node("div", "coverage-box"); coverageBox(exact, coverage);
+  // A gap in coverage is stated openly, not only inside the closed details.
+  const notes = complete ? [] : coverage.notices.map((message) => node("p", "coverage-notice", message));
+  $("#coverage-summary").replaceChildren(node("h2", "", headline), facts, ...notes, disclosure("Exact revisions and notes", exact));
+}
 async function openAuxiliaryView(view) {
   const {data} = await api("/api/v1/workspace");
   tasksState.capabilities = data.services;
   if (view === "questions") {
     $("#answer-connection").textContent = data.services.answers_connected ? "Answer service connected · approved context only" : "Answer service not connected · approved history remains available";
+    $("#answer-connection").hidden = data.services.answers_connected;
   } else {
     $("#task-connection").textContent = data.services.tasks_connected ? "Task service connected" : "Task service not connected · no worker is running through this page";
     $("#sync-source").disabled = !data.services.tasks_connected || !data.services.configuration_reference || Boolean(tasksState.mutation);
     $("#refresh-tasks").disabled = tasksState.loading;
-    try { coverageBox($("#coverage-summary"), (await api("/api/v1/coverage")).data); }
+    $("#task-connection").hidden = data.services.tasks_connected;
+    try { coverageOverview((await api("/api/v1/coverage")).data); }
     catch (error) { $("#coverage-summary").replaceChildren(node("p", "", "Coverage unknown. " + error.message)); }
     if (data.services.tasks_connected) await loadTasks();
     else { $("#task-list").replaceChildren(node("p", "", "No task data is available until C connects the task service.")); $("#more-tasks").hidden = true; }
@@ -35,7 +51,7 @@ async function askQuestion(event) {
   const question = $("#question-text").value.trim();
   if (!question) return;
   state.busy = true; $("#ask-question").disabled = true;
-  const result = $("#question-result"); result.replaceChildren(node("p", "", "Reading approved evidence…"));
+  const result = $("#question-result"); result.scrollTop = 0; result.replaceChildren(node("p", "", "Reading approved evidence…"));
   try {
     const {data} = await api("/api/v1/questions", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({question})});
     result.replaceChildren(node("h3", "", {answered: "Answer", insufficient_evidence: "No answer in the approved history", empty_history: "No approved history yet", context_limit: "Approved context exceeds the local limit"}[data.status]));
@@ -49,13 +65,13 @@ async function askQuestion(event) {
         const record = data.context.entries.find((entry) => entry.id === reference.candidate_id);
         const source = record.evidence.find((evidence) => evidence.id === reference.evidence_id);
         const body = node("div", "");
+        body.append(node("pre", "evidence-code", source.content));
         detailLine(body, "Approved candidate / version", `${reference.candidate_id} / ${reference.candidate_version}`);
         detailLine(body, "Review", reference.review_id); detailLine(body, "Revision", reference.revision);
         detailLine(body, "Content SHA-256", reference.content_digest);
         detailLine(body, "Reason provenance", record.current_content.reason.status);
         detailLine(body, "Source availability", source.availability);
         if (source.limitation) body.append(node("p", "coverage-notice", source.limitation));
-        body.append(node("pre", "evidence-code", source.content));
         section.append(disclosure("Source: " + record.title + " · " + source.kind, body));
       }
       result.append(section);
@@ -86,7 +102,7 @@ function renderTasks() {
   const list = $("#task-list"); list.replaceChildren();
   for (const task of tasksState.items) {
     const button = node("button", "task-card" + (tasksState.current?.id === task.id ? " active" : ""));
-    button.append(node("strong", "", task.kind + " · " + task.state), node("span", "", task.id), node("span", "", task.synthetic ? "Synthetic test task" : task.repo_id + " / " + task.branch));
+    button.append(node("span", "state " + task.state.toLowerCase(), task.state), node("span", "task-when", task.synthetic ? "Synthetic test task" : date(task.queued_at)));
     button.addEventListener("click", () => selectTask(task.id).catch((error) => taskNotice(error.message))); list.append(button);
   }
   if (!tasksState.items.length) list.append(node("p", "", "No tasks recorded."));
@@ -113,9 +129,11 @@ function renderAttempts(target, page, append = false) {
 }
 async function selectTask(id) {
   const {data} = await api("/api/v1/tasks/" + encodeURIComponent(id));
+  const changed = tasksState.current?.id !== id;
   tasksState.current = data; renderTasks();
-  const detail = $("#task-detail"); detail.replaceChildren(node("h3", "", data.kind + " · " + data.state));
-  for (const [label, value] of [["Task", data.id], ["Version", data.version], ["Target revision", data.target_revision], ["Manifest", data.manifest_id], ["Configuration digest", data.config_digest], ["Completed / required units", `${data.completed_units ?? "Unknown"} / ${data.required_units ?? "Unknown"}`], ["Queued", date(data.queued_at)], ["Started", date(data.started_at)], ["Finished", date(data.finished_at)]]) detailLine(detail, label, value);
+  const detail = $("#task-detail"); if (changed) detail.scrollTop = 0;
+  detail.replaceChildren(node("h3", "", data.kind + " · " + data.state));
+  for (const [label, value] of [["Progress", `${data.completed_units ?? "Unknown"} of ${data.required_units ?? "Unknown"} units`], ["Started", date(data.started_at)], ["Finished", date(data.finished_at)]]) detailLine(detail, label, value);
   if (data.synthetic) detail.append(node("p", "coverage-notice", "Synthetic test task; no real worker execution."));
   if (data.error) detail.append(node("p", "coverage-notice", data.error));
   if (data.state === "Failed") {
@@ -123,6 +141,9 @@ async function selectTask(id) {
     retry.addEventListener("click", () => taskAction({url: `/api/v1/tasks/${encodeURIComponent(id)}/retry`, body: {mutation_id: crypto.randomUUID(), expected_version: data.version}})); detail.append(retry);
   }
   detail.append(node("h3", "", "Attempts")); const attempts = node("div", "attempt-history"); detail.append(attempts); renderAttempts(attempts, data.attempts);
+  const exact = node("div");
+  for (const [label, value] of [["Task", data.id], ["Version", data.version], ["Source", data.repo_id + " / " + data.branch], ["Target revision", data.target_revision], ["Manifest", data.manifest_id], ["Configuration digest", data.config_digest], ["Queued", date(data.queued_at)]]) detailLine(exact, label, value);
+  detail.append(disclosure("Technical details", exact));
 }
 function taskNotice(message) { $("#task-notice").hidden = !message; $("#task-notice").textContent = message; }
 async function taskAction(request) {
@@ -136,7 +157,7 @@ async function taskAction(request) {
     confirmed = true; tasksState.mutation = null; state.taskUncertain = false;
     taskNotice(`Source request: ${data.outcome.replaceAll("_", " ")}${data.task_id ? " · " + data.task_id : ""}.`);
     await loadTasks();
-    coverageBox($("#coverage-summary"), (await api("/api/v1/coverage")).data);
+    coverageOverview((await api("/api/v1/coverage")).data);
   } catch (error) {
     if (!confirmed && error.uncertain) { taskNotice("The task action was not confirmed. Confirm the same request before starting another action. " + error.message); $("#confirm-task-action").hidden = false; }
     else { tasksState.mutation = null; state.taskUncertain = false; taskNotice((confirmed ? "The task action was confirmed; refreshing its saved state failed. " : "") + error.message); }

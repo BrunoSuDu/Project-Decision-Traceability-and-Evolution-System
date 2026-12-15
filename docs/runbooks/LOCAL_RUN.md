@@ -33,13 +33,15 @@ The explicit `demo` command initializes `.local/review-demo.sqlite3` and seeds t
 
 Walkthrough:
 
-1. Open a pending candidate; inspect source content, full revision, source time and analysis provenance. Sample 1 has an unknown reason; sample 3 has an unknown source time.
-2. Edit title, description or reason, then Save edits. The candidate remains pending and is absent from History.
-3. Approve the visible version. History now shows that record; original AI content remains visible and human additions are labelled.
+1. Open a pending candidate; inspect source content, full revision and source time; analysis provenance is in the closed section below the text. Sample 1 has an unknown reason; sample 3 has an unknown source time.
+2. Choose Edit, change the title, description or reason, then Save edits. The candidate remains pending and is absent from History.
+3. Approve the visible version. History now shows that record; the original AI content remains in the closed section and human additions are labelled.
 4. Reject another pending candidate. It remains available under Rejected and is absent from History.
 5. Reload/restart and inspect saved content/review events. No AI credentials are needed. Terminal reviews are read-only in this first version.
-6. Open Timeline: approved records use earliest linked commit time, with undated records last and review time separate. This does not establish the historical decision date.
+6. Open Timeline: approved records use earliest linked commit time, with undated records last and review time separate. This does not establish the historical decision date. Map shows the decision map; select a decision and choose Open record, or switch to Records, to read it.
 7. Open Questions or Tasks. Normal demo startup has no A/C adapters: answer/task services report not connected, sync is disabled and unknown coverage is not displayed as zero. Browser tests inject explicitly labelled test adapters; the ordinary demo does not generate fake AI answers or worker progress.
+
+In a window of at least 761 x 560 pixels the page itself does not scroll: the list, the review form and the source evidence scroll separately and the review buttons stay visible. Records with more than two evidence items open only the first one; use Expand all for the rest. The arrows below the record move to the previous or next record, and ask first if there is unsaved text. Smaller windows scroll the page and show a Top button.
 
 The local reviewer is explicitly a declared demo identity, not authenticated identity. The server resolves the name/ID; client payloads cannot choose another reviewer. This adapter binds to loopback by default, checks local hosts/origins and is not a public multi-user deployment. Later identity/access choices remain B/C review work.
 

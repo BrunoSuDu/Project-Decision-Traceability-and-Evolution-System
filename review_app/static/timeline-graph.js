@@ -4,7 +4,7 @@
 // and a folder-by-decision matrix. The server supplies the facts; this file only lays them out.
 const graphState = {data: null, hover: null, token: 0};
 const SVG_NS = "http://www.w3.org/2000/svg";
-const GRAPH = {left: 170, step: 58, dayGap: 52, nodeY: 150, laneY: 236, laneHeight: 21, maxLanes: 12};
+const GRAPH = {left: 190, step: 62, dayGap: 58, nodeY: 150, laneY: 238, laneHeight: 23, maxLanes: 12};
 
 function svgNode(tag, attrs = {}, text) {
   const el = document.createElementNS(SVG_NS, tag);
@@ -73,6 +73,7 @@ function renderGraph() {
   if (!data) return;
   const nodes = data.nodes, selected = nodes.findIndex((item) => item.id === state.current?.id);
   const summary = $("#graph-summary"), status = $("#graph-status");
+  $("#open-record").hidden = selected < 0;
   if (!nodes.length) {
     summary.textContent = "No approved records yet. Approve a proposal to place it on the map.";
     canvas.replaceChildren(); status.textContent = ""; renderGraphNotes(data); return;
@@ -81,7 +82,7 @@ function renderGraph() {
   const index = new Map(nodes.map((item, i) => [item.id, i]));
   const links = data.links.map((link) => ({...link, a: index.get(link.source), b: index.get(link.target)}));
   summary.textContent = `${plural(nodes.length, "approved record")} · ${plural(links.length, "link")} · ${plural(lanes.length, "folder")}` +
-    (data.truncated ? ` · showing the first ${nodes.length} of ${data.approved_total}` : "");
+    (data.truncated ? ` · showing the first ${nodes.length} of ${data.approved_total}` : "") + " · placed by commit time, which may differ from the decision date";
   const height = GRAPH.laneY + lanes.length * GRAPH.laneHeight + 8;
   const svg = svgNode("svg", {width: layout.width, height, viewBox: `0 0 ${layout.width} ${height}`, role: "group",
     "aria-label": `Decision map with ${nodes.length} approved records ordered by source time and ${links.length} shared-file links`});
@@ -161,10 +162,9 @@ function renderGraph() {
     status.textContent = `${hover.a + 1} and ${hover.b + 1}` + (hover.same_change_set ? " come from the same change set" : "") +
       (hover.shared_files.length ? ` · ${plural(hover.shared_files.length, "shared file")}: ${hover.shared_files.join(", ")}` : "");
   } else if (selected >= 0) {
-    const own = links.filter((link) => link.a === selected || link.b === selected)
-      .map((link) => `${(link.a === selected ? link.b : link.a) + 1} (${link.shared_files.map((path) => path.split("/").pop()).join(", ") || "same change set"})`);
-    status.textContent = `${selected + 1}. ${nodes[selected].title} · ${plural(nodes[selected].files.length, "evidence file")} · ` +
-      (own.length ? "Linked to " + own.join("; ") : "No shared-file links");
+    const own = links.filter((link) => link.a === selected || link.b === selected).map((link) => (link.a === selected ? link.b : link.a) + 1).sort((a, b) => a - b);
+    status.replaceChildren(node("strong", "", `${selected + 1}. ${nodes[selected].title}`),
+      node("span", "", own.length ? `Linked to ${own.join(", ")}. Point at a line to see the shared files.` : "No shared-file links."));
   } else status.textContent = "Select a decision to open its evidence and see which decisions name the same files. Hover a line to list its files.";
   renderGraphNotes(data);
 }
@@ -179,7 +179,7 @@ function renderGraphNotes(data) {
 
 async function loadGraph() {
   const token = ++graphState.token;
-  graphState.data = null; graphState.hover = null;
+  graphState.data = null; graphState.hover = null; $("#open-record").hidden = true;
   $("#graph-summary").textContent = "Loading approved records…";
   $("#graph-canvas").replaceChildren(); $("#graph-status").textContent = ""; $("#graph-notes").replaceChildren();
   try {

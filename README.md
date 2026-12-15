@@ -42,6 +42,7 @@ At the 2026-10-23 setup checkpoint, four pipeline files were imported selectivel
 | [C task execution decision](docs/decisions/ADR-0003-c-task-execution.md) | Database-backed tasks, fenced serial worker, recovery and trade-offs (Proposed) |
 | [Kubernetes runbook](docs/runbooks/K8S_RUNTIME.md) | The same Web + worker + PostgreSQL on minikube: build, secrets, private-repository token, demonstrations, reset |
 | [Kubernetes deployment decision](docs/decisions/ADR-0004-kubernetes-deployment.md) | Why and how the PoC also runs on Kubernetes, alternatives and limits (Proposed) |
+| [Task-linked diagnostic logs decision](docs/decisions/ADR-0005-task-diagnostic-logs.md) | Standard-library structured logs (`text`/`json`), stages, events, exclusions and deferred observability tools (Proposed) |
 
 The existing engineering workbook remains unchanged. Its Architecture sheet still has pending drawing links; the Markdown views are drafts for review before updating that register.
 

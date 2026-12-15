@@ -27,6 +27,8 @@ x-runtime: &runtime
     ANALYZER_NUM_CTX: ${ANALYZER_NUM_CTX:-8192}
     ANALYZER_SCRIPTED_DELAY: ${ANALYZER_SCRIPTED_DELAY:-0}   # scripted demo only: seconds per step, to watch/kill a running task
     POLL_INTERVAL_SECONDS: ${POLL_INTERVAL_SECONDS:-60}
+    LOG_FORMAT: ${LOG_FORMAT:-json}
+    LOG_LEVEL: ${LOG_LEVEL:-INFO}
     REVIEWER_ID: ${REVIEWER_ID:-local-reviewer}
     REVIEWER_NAME: ${REVIEWER_NAME:-Local reviewer}
   depends_on:

@@ -81,6 +81,7 @@ Apply again after editing either file (`kubectl apply -k k8s`). The generated na
 | --- | --- |
 | Status | `kubectl get pods,pvc -n iacd` |
 | Worker log | `kubectl logs -n iacd deploy/worker -c worker -f` |
+| Previous worker log (after restart) | `kubectl logs -n iacd deploy/worker -c worker --previous` |
 | Source sync log | `kubectl logs -n iacd deploy/worker -c source-clone` (first clone) or `-c source-fetch` (updates) |
 | Web logs | `kubectl logs -n iacd -l app.kubernetes.io/name=web --tail 50` |
 | Why a pod is not starting | `kubectl describe pod -n iacd <pod>` (see Events at the end) |
@@ -95,6 +96,53 @@ Before changing `SOURCE_CONFIG_ID` or any other source or model setting, wait un
 The copy follows the source branch even if it is rewritten (force-push), as a fresh clone would; the `source-fetch` log then shows a WARNING line. Rewritten commits have new identities, so the worker analyses them as new units, and their candidates appear next to the earlier ones.
 
 The worker's liveness probe checks a heartbeat file. The worker refreshes it between tasks and before each unit, and during a model call for at most `ANALYZER_TIMEOUT` (or the scripted delay) plus 60 s. A worker stuck anywhere else, for example on an unresponsive database or Git command, is restarted about four to four and a half minutes later: the probe fails after three to three and a half minutes, and a stuck process does not act on SIGTERM, so the 60 s grace period follows. Startup recovery then marks its task Failed for a retry.
+
+## Diagnose a failed task
+
+`k8s/config.env` sets `LOG_FORMAT=json` and `LOG_LEVEL=INFO` for both `web` and `worker` (one JSON object per line; [ADR-0005](../decisions/ADR-0005-task-diagnostic-logs.md)). To investigate a failed task without changing code (TN-09 / SC-09):
+
+1. **Get the task ID**: copy it from the **Tasks** page (`kubectl port-forward -n iacd svc/web 8000:8000`), or query the worker container:
+
+   ~~~powershell
+   kubectl exec -n iacd deploy/worker -c worker -- python -m task_runtime status
+   ~~~
+
+2. **Filter the worker logs for that task** (replace `<task_id>`):
+
+   ~~~powershell
+   # PowerShell
+   kubectl logs -n iacd deploy/worker -c worker | Select-String "<task_id>"
+   ~~~
+
+   With `jq` (bash/Linux or Windows with `jq` installed):
+
+   ~~~bash
+   kubectl logs -n iacd deploy/worker -c worker | jq -c 'select(.task_id == "<task_id>")'
+   ~~~
+
+   To see the Web request that manually queued or retried the task (`task_queued` with `trigger=manual` or `task_retry_requested`, carrying `request_id`):
+
+   ~~~powershell
+   kubectl logs -n iacd -l app.kubernetes.io/name=web | Select-String "<task_id>"
+   ~~~
+
+3. **Read `stage`, `step` and `error_code` on the `task_failed` line** (level `ERROR`, emitted once per failed attempt):
+
+   - `ts` gives the UTC ISO-8601 failure timestamp (with milliseconds); `attempt` and `worker_id` identify the attempt and worker pod.
+   - `stage` tells you where it failed: `source` (branch polling), `plan` (head read, Git extraction or manifest freeze), `analyse` (model analysis; check `unit_id`, `unit_position` and model `step` `file`/`commit`/`group`), `store` (saving to B's tables), `finish` (completing the task) or `recover` (startup recovery).
+   - `error_code` and `error_type` identify the cause (for example `provider_unavailable`, `input_too_large`, `invalid_output`, `source_error`, B's `DomainError` code, or `unexpected`).
+   - `message` matches `tasks.error` in the UI; for `error_code=unexpected`, `exc` holds the traceback (not shown in the UI).
+   - Earlier `model_call` lines for the same `task_id` and `unit_id` report `step`, `duration_ms`, `requested_model`, `actual_model` and `outcome`. Set `LOG_LEVEL=DEBUG` in `k8s/config.env` (then `kubectl apply -k k8s`) to also inspect idle `unchanged`/`already_active` polls.
+
+4. **After a container restart**: if the worker container crashed or was restarted by the liveness probe, inspect the terminated container's log with `--previous`:
+
+   ~~~powershell
+   kubectl logs -n iacd deploy/worker -c worker --previous | Select-String "<task_id>"
+   ~~~
+
+   The new container's log also shows the `tasks_recovered` warning (`stage=recover`) marking the interrupted task `Failed`.
+
+5. **Retention limit**: Kubernetes keeps only the current container's log and one `--previous` container's log on the node. Once a Pod is deleted or replaced (for example by a rollout, config change or `kubectl delete pod`), its logs disappear; there is no central log store (OF-31).
 
 ## Demonstrations
 

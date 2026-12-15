@@ -6,6 +6,8 @@ from dataclasses import dataclass
 
 from review_app.identity import canonical_digest
 
+from .logging_setup import validate_log_format, validate_log_level
+
 PROVIDERS = {"ollama", "scripted"}
 REFERENCE = re.compile(r"^[A-Za-z0-9_.:-]{1,128}$")
 
@@ -47,6 +49,8 @@ class RuntimeConfig:
     worker_id: str = "worker-1"
     heartbeat_path: str | None = None
     heartbeat_interval: float = 15.0  # seconds between heartbeat writes, also during long model calls
+    log_format: str = "text"
+    log_level: str = "INFO"
 
     def __post_init__(self):
         if not REFERENCE.fullmatch(self.config_reference):
@@ -55,6 +59,8 @@ class RuntimeConfig:
             raise RuntimeError(f"ANALYZER_PROVIDER must be one of {sorted(PROVIDERS)}")
         if not self.heartbeat_interval > 0:
             raise RuntimeError("WORKER_HEARTBEAT_SECONDS must be positive")
+        object.__setattr__(self, "log_format", validate_log_format(self.log_format))
+        object.__setattr__(self, "log_level", validate_log_level(self.log_level))
 
     @classmethod
     def from_env(cls):
@@ -82,6 +88,8 @@ class RuntimeConfig:
             worker_id=_env("WORKER_ID", "worker-1"),
             heartbeat_path=_env("WORKER_HEARTBEAT_PATH"),
             heartbeat_interval=_int("WORKER_HEARTBEAT_SECONDS", 15, 1),
+            log_format=_env("LOG_FORMAT", "text"),
+            log_level=_env("LOG_LEVEL", "INFO"),
         )
 
     @property
@@ -106,4 +114,5 @@ class RuntimeConfig:
         """Safe summary for logs and the startup banner."""
         return {"config_reference": self.config_reference, **self.requested(),
                 "poll_interval_seconds": self.poll_interval, "worker_id": self.worker_id,
+                "log_format": self.log_format, "log_level": self.log_level,
                 "database": self.database_url.split(":", 1)[0]}

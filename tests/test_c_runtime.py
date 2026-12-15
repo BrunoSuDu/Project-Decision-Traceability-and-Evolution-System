@@ -173,7 +173,8 @@ class RuntimeTests(unittest.TestCase):
     def test_failed_unit_waits_for_manual_retry_and_resumes_without_duplicates(self):
         self.provider.fail_messages = {"feat: add the app entry point"}
         action = self.sync()
-        self.assertEqual(self.worker.run_once(), "Failed")
+        with self.assertLogs("task_runtime.worker", level="WARNING"):
+            self.assertEqual(self.worker.run_once(), "Failed")
         failed = self.task(action["task_id"])
         self.assertEqual(failed["state"], "Failed")
         self.assertIn("invalid_output", failed["error"])
@@ -222,7 +223,8 @@ class RuntimeTests(unittest.TestCase):
         self.assertEqual(worker.poll_once(), "source_unavailable")
         self.assertEqual(self.count(SourceObservation, SourceObservation.error.is_not(None)), 1)
         self.sync()
-        self.assertEqual(worker.run_once(), "Failed")
+        with self.assertLogs("task_runtime.worker", level="ERROR"):
+            self.assertEqual(worker.run_once(), "Failed")
         error = self.service.list(5, None)["items"][0]["error"]
         self.assertIn("does not exist", error)
         self.assertNotIn(str(self.tmp), error)  # no host path leaked

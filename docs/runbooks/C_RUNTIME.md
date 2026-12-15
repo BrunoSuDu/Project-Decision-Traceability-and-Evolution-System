@@ -48,6 +48,8 @@ POLL_INTERVAL_SECONDS=60
 | `ANALYZER_MODEL`, `ANALYZER_NUM_CTX` | Model tag and requested context; the runtime default is 8192, while this example selects 16384 |
 | `ANALYZER_TIMEOUT` | Optional per-call timeout in seconds; default 300 |
 | `POLL_INTERVAL_SECONDS` | `60` checks on startup and subsequently when the serial worker loop is available; `0` disables automatic detection |
+| `LOG_FORMAT` | `json` (default in `compose.poc.yaml`, one JSON object per line) or `text` (default for local CLI runs, with `key=value` context suffix); operational only |
+| `LOG_LEVEL` | `DEBUG`, `INFO` (default), `WARNING`, `ERROR` or `CRITICAL`; use `DEBUG` to see idle `unchanged`/`already_active` poll results; operational only |
 
 Compose reads `.env` on each configuration/recreation command. PowerShell `$env:` values override it; use a fresh terminal after moving temporary values into the file. Native Python entry points do not load `.env` automatically. Database credentials are excluded from configuration digests and task records.
 
@@ -86,6 +88,60 @@ Inspect worker logs when needed:
 ~~~powershell
 docker compose -f compose.poc.yaml logs --tail 100 worker
 ~~~
+
+## Diagnose a failed task
+
+When a task shows `Failed` in the Tasks page (TN-09 / SC-09), investigate it without changing application code:
+
+1. **Find the task ID**: copy it from the **Tasks** page in the Web UI, or run:
+
+   ~~~powershell
+   docker compose -f compose.poc.yaml exec worker python -m task_runtime status
+   ~~~
+
+   For a local (non-Docker) run, run `python -m task_runtime status` directly.
+
+2. **Filter that task's log lines**: `compose.poc.yaml` sets `LOG_FORMAT=json` for both `web` and `worker` (one JSON object per line). Replace `<task_id>` with the copied ID:
+
+   ~~~powershell
+   # PowerShell (Compose, LOG_FORMAT=json)
+   docker compose -f compose.poc.yaml logs --no-log-prefix worker | Select-String "<task_id>"
+   ~~~
+
+   To inspect structured fields as JSON in bash/Linux (or with `jq` installed):
+
+   ~~~bash
+   docker compose -f compose.poc.yaml logs --no-log-prefix worker | jq -c 'select(.task_id == "<task_id>")'
+   ~~~
+
+   For local CLI runs (`LOG_FORMAT=text` by default), every line carries a `key=value` context suffix, so plain `grep` works:
+
+   ~~~bash
+   grep "<task_id>" worker.log
+   ~~~
+
+   To correlate a manual sync or retry back to the HTTP request that created it, search the Web logs for the same `<task_id>` (events `task_queued` with `trigger=manual` and `task_retry_requested` carry `request_id`):
+
+   ~~~powershell
+   docker compose -f compose.poc.yaml logs --no-log-prefix web | Select-String "<task_id>"
+   ~~~
+
+3. **Read the `task_failed` line** (level `ERROR`, emitted once per failed attempt):
+
+   | Field | What it tells you |
+   | --- | --- |
+   | `ts` | UTC ISO-8601 timestamp (milliseconds) of the failure |
+   | `attempt`, `worker_id` | Which retry attempt and worker process ran it |
+   | `stage` | Processing stage: `source` (polling), `plan` (head read/extract/unit manifest), `analyse` (model work), `store` (saving results in B), `finish` (marking task complete), `recover` (startup recovery) |
+   | `unit_id`, `unit_position` | Which change set failed and its 1-based position in the manifest (for example `3/12`), when the failure happened inside the unit loop |
+   | `step` | Model step (`file`, `commit` or `group`) when `stage=analyse` |
+   | `error_code`, `error_type` | Machine-readable failure code (A's analysis code such as `provider_unavailable`/`input_too_large`/`invalid_output`, B's `DomainError` code, `source_error` or `unexpected`) and exception/failure class |
+   | `message` | The same safe error string shown in `tasks.error` |
+   | `exc` | Full Python traceback for `error_code=unexpected` (omitted from the Tasks UI and from expected failures) |
+
+   Preceding `model_call` lines for the same `task_id` and `unit_id` show per-step `duration_ms`, `requested_model`, `actual_model` and `outcome`. Set `LOG_LEVEL=DEBUG` to also log idle `unchanged` and `already_active` poll results.
+
+4. **Retention limit**: Compose logs live only in Docker's local container log driver. Removing or recreating a container (`docker compose down` or recreating `worker`) discards that container's logs; there is no central log store (OF-31, [ADR-0005](../decisions/ADR-0005-task-diagnostic-logs.md)).
 
 With `ANALYZER_PROVIDER=ollama`, the Questions screen sends questions to A's answer provider (`pipeline/answer_questions.py`), using the same model, URL, timeout and context size as the analyser. With the scripted provider no answerer is connected and Questions reports that. Empty approved history is reported without calling AI. Real-model answer quality has not been checked (2026-11-13).
 

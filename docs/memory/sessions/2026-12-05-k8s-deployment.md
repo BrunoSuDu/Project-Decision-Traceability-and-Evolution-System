@@ -113,3 +113,5 @@ Still open: OF-26 to OF-30 and A-OF-13b. No commit, push or PR.
 ## Commit and review request (2026-12-10)
 
 The requester asked to push the current version and to have BossCat9099 review it ("先push现在的版本 然后让指定BossCat…", the message ends there). The assistant reviewed the paths, confirmed that `k8s/secrets.env` and the test overlay under `.local/` are git-ignored and that the new files hold only placeholders, then committed the working tree listed above on `feat/k8s-deployment`, pushed the branch and opened a pull request to develop with BossCat9099 as the requested reviewer. Only that branch was committed; the documentation branch in the main checkout stays uncommitted. The commit hash and PR number are reported in chat and backfilled at the next authorized write session (MEMORY_RULES). No merge was requested, and the minikube cluster was not changed.
+
+Backfill (2026-12-11, Europe/London): the Kubernetes work was committed on `feat/k8s-deployment` as `4a16e4d` and proposed as PR #11 (https://github.com/BrunoSuDu/Project-Decision-Traceability-and-Evolution-System/pull/11), reviewer `BossCat9099`, not merged when recorded.

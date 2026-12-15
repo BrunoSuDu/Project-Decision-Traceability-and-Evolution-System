@@ -14,6 +14,8 @@ The integrated entry point is `python -m task_runtime web`, packaged with a sepa
 
 A real NVIDIA/Qwen run on 2026-10-28 analysed this repository's `develop` at `8cde777`: all 20 units completed with `num_ctx=16384`, producing 24 candidates stored in B. The earlier 8192-context task stopped after 6 units on `input_too_large`; its 6 candidates remain alongside the new results. This demonstrates analysis-to-storage execution, not candidate accuracy, a fully exercised real-data review/recovery workflow or full PoC acceptance. See [runtime operation and limits](docs/runbooks/C_RUNTIME.md), [integration contracts](docs/runbooks/B_INTEGRATION.md) and [acceptance boundaries](docs/validation/ACCEPTANCE.md). Memory/session files retain their dated checkpoints.
 
+The same three parts also run on Kubernetes (minikube), cloning the source branch by URL instead of mounting a folder; see the [Kubernetes runbook](docs/runbooks/K8S_RUNTIME.md). It was verified with the scripted provider and a public sample repository; a real model and the private project repository have not run there yet.
+
 At the 2026-10-23 setup checkpoint, four pipeline files were imported selectively from the locally stored origin/bosscat commit [0ae36f7](https://github.com/BrunoSuDu/Project-Decision-Traceability-and-Evolution-System/commit/0ae36f7b4b6acffb064bb2ed67eae62f00a35a4b), with the requesting user's permission. That source branch was not merged and its team ownership was unconfirmed. Local adaptations fix Unicode file paths and describe file lifecycles without inferring decisions; see the [session record](docs/memory/sessions/2026-10-23-collaboration-setup.md). The later A pipeline contribution has its own attributed [session](docs/memory/sessions/2026-10-25-a-evidence-units.md).
 
 ## Project navigation
@@ -38,6 +40,8 @@ At the 2026-10-23 setup checkpoint, four pipeline files were imported selectivel
 | [B implementation technology record](docs/decisions/ADR-0002-b-review-implementation.md) | Local review implementation choices, PostgreSQL target and verification limits |
 | [C runtime runbook](docs/runbooks/C_RUNTIME.md) | Web + worker + PostgreSQL startup, configuration, failure behaviour and checks |
 | [C task execution decision](docs/decisions/ADR-0003-c-task-execution.md) | Database-backed tasks, fenced serial worker, recovery and trade-offs (Proposed) |
+| [Kubernetes runbook](docs/runbooks/K8S_RUNTIME.md) | The same Web + worker + PostgreSQL on minikube: build, secrets, private-repository token, demonstrations, reset |
+| [Kubernetes deployment decision](docs/decisions/ADR-0004-kubernetes-deployment.md) | Why and how the PoC also runs on Kubernetes, alternatives and limits (Proposed) |
 
 The existing engineering workbook remains unchanged. Its Architecture sheet still has pending drawing links; the Markdown views are drafts for review before updating that register.
 

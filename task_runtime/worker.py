@@ -13,9 +13,17 @@ Lifecycle of one task:  Queued -> Running -> Completed | Failed
 * complete:  only when every manifest unit is satisfied.
 * recovery:  at startup, tasks left Running by a dead worker become Failed
              ("interrupted") and wait for a manual retry.
+* heartbeat: the main loop rewrites the heartbeat file between tasks and before each
+             unit. While a model call runs, a background thread keeps it fresh too, but
+             only until the call outlives its budget (ANALYZER_TIMEOUT or the scripted
+             delay, plus CALL_MARGIN). A slow call therefore does not look like a dead
+             worker (A-OF-13), while a worker stuck anywhere else (database, Git, a lock)
+             lets the heartbeat age, so a liveness probe restarts it and recovery applies.
 """
 
 import logging
+import os
+import threading
 import time
 from pathlib import Path
 
@@ -34,6 +42,33 @@ from .service import active_task, create_task, latest_task
 log = logging.getLogger("task_runtime.worker")
 INTERRUPTED = "Interrupted: the worker stopped while this task was running. Use Retry to continue."
 MAX_ERROR = 1000
+CALL_MARGIN = 60  # seconds a model call may run past its own timeout before the heartbeat stops
+
+
+class WatchedProvider:
+    """Wraps the analysis provider and records whether a model call is in progress.
+
+    The heartbeat thread may keep the heartbeat fresh only inside such a call and only
+    until `budget` seconds have passed; everything else is delegated unchanged.
+    """
+
+    def __init__(self, provider, budget):
+        self._provider, self.budget = provider, budget
+        self._deadline = 0.0
+
+    def __getattr__(self, name):  # describe(), name, ... of the wrapped provider
+        # Reads only: setting an attribute on this wrapper does not reach the wrapped provider.
+        return getattr(self._provider, name)
+
+    def generate(self, *args, **kwargs):
+        self._deadline = time.monotonic() + self.budget
+        try:
+            return self._provider.generate(*args, **kwargs)
+        finally:
+            self._deadline = 0.0
+
+    def in_call(self):
+        return time.monotonic() < self._deadline
 
 
 class StaleAttempt(Exception):
@@ -56,9 +91,11 @@ class Worker:
         self.engine, self.config = engine, config
         self.sessions = sessions(engine)
         self.store = Store(engine)
-        self.provider = provider or bridge.make_provider(config)
+        self.provider = WatchedProvider(provider or bridge.make_provider(config),
+                                        max(config.timeout, config.scripted_delay) + CALL_MARGIN)
         self.stopping = False
         self._last_poll = None
+        self._heartbeat_lock = threading.Lock()
 
     # ---- startup recovery (C-04) -------------------------------------------------------
     def recover(self):
@@ -226,6 +263,7 @@ class Worker:
                 if self.stopping:
                     raise UnitFailed("The worker was asked to stop before this task finished. Use Retry to continue.")
                 unit_id = row.unit_id
+                self.heartbeat()  # progress: one beat per unit, so a long task stays healthy
                 with self.sessions() as session:
                     existing = session.scalar(select(AnalysisRun).where(AnalysisRun.analysis_key == row.analysis_key))
                 if existing is not None:
@@ -264,18 +302,51 @@ class Worker:
         return self.execute(*claimed)
 
     def heartbeat(self):
+        """Replace the heartbeat file atomically, so the healthcheck never reads a partial one."""
+        if not self.config.heartbeat_path:
+            return
+        path = Path(self.config.heartbeat_path)
+        temporary = path.with_name(path.name + ".tmp")
+        with self._heartbeat_lock:  # the main loop and the heartbeat thread both write
+            try:
+                temporary.write_text(now(), encoding="utf-8")
+                os.replace(temporary, path)
+            except OSError:  # never let a heartbeat problem stop the worker
+                log.warning("Could not write the heartbeat file", exc_info=True)
+
+    def start_heartbeat(self):
+        """Start the heartbeat thread (see the module docstring); returns a function that stops it."""
+        stop = threading.Event()
+        thread = None
         if self.config.heartbeat_path:
-            Path(self.config.heartbeat_path).write_text(now(), encoding="utf-8")
+            def beat():
+                while not stop.wait(self.config.heartbeat_interval):
+                    if self.provider.in_call():
+                        self.heartbeat()
+
+            thread = threading.Thread(target=beat, name="worker-heartbeat", daemon=True)
+            thread.start()
+
+        def stop_heartbeat():
+            stop.set()
+            if thread is not None:
+                thread.join(timeout=5)
+        return stop_heartbeat
 
     def run_forever(self):
         self.recover()
         log.info("Worker %s started: %s", self.config.worker_id, self.config.describe())
-        while not self.stopping:
-            self.heartbeat()
-            try:
-                if self.run_once() is None:
+        self.heartbeat()
+        stop_heartbeat = self.start_heartbeat()
+        try:
+            while not self.stopping:
+                self.heartbeat()
+                try:
+                    if self.run_once() is None:
+                        time.sleep(self.config.idle_sleep)
+                except Exception:  # database outage etc.: keep the process alive, retry later
+                    log.exception("Worker loop error; retrying in %ss", self.config.idle_sleep)
                     time.sleep(self.config.idle_sleep)
-            except Exception:  # database outage etc.: keep the process alive, retry later
-                log.exception("Worker loop error; retrying in %ss", self.config.idle_sleep)
-                time.sleep(self.config.idle_sleep)
-        log.info("Worker %s stopped", self.config.worker_id)
+        finally:
+            stop_heartbeat()
+        log.info("Worker %s stopped (stop requested: %s)", self.config.worker_id, self.stopping)

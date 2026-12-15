@@ -1,0 +1,65 @@
+# Optional monitoring for the PoC (TC-09 Observability; ADR-0006). Add it to the normal start:
+#   docker compose -f compose.poc.yaml build web
+#   docker compose -f compose.poc.yaml -f compose.monitoring.yaml up -d --no-build
+#   metrics     reads the database (read-only) and probes web and model   -> http://localhost:9101/metrics
+#   prometheus  collects and keeps the metrics for 7 days                 -> http://localhost:9090
+#   grafana     shows the "IACD system status" dashboard, view-only       -> http://localhost:3000
+# web, worker and db do not depend on these services. See docs/runbooks/MONITORING.md.
+services:
+  metrics:
+    image: iacd-runtime:local   # built by web; building one tag from several services at once fails
+    pull_policy: never
+    entrypoint: ["python", "-m", "task_runtime.metrics"]
+    command: ["--host", "0.0.0.0", "--port", "9100"]
+    environment:
+      DATABASE_URL: postgresql+psycopg://decision_review:${POSTGRES_PASSWORD:?Set a local password in .env}@db:5432/decision_review
+      SOURCE_CONFIG_ID: ${SOURCE_CONFIG_ID:-demo-source}
+      ANALYZER_PROVIDER: ${ANALYZER_PROVIDER:-scripted}
+      ANALYZER_OLLAMA_URL: ${ANALYZER_OLLAMA_URL:-http://ollama:11434}
+      METRICS_WEB_URL: http://web:8000
+    ports:
+      - "127.0.0.1:${METRICS_PORT:-9101}:9100"   # 9100 is often taken on the host
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:9100/healthz', timeout=5)"]
+      interval: 15s
+      timeout: 6s
+      retries: 4
+    restart: unless-stopped
+
+  prometheus:
+    image: prom/prometheus:v3.16.0
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=7d
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - poc_prometheus:/prometheus
+    ports:
+      - "127.0.0.1:9090:9090"
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:12.4.17
+    environment:
+      # Local, view-only: no login exists, so there is no default admin password to protect.
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_AUTH_DISABLE_LOGIN_FORM: "true"
+      GF_AUTH_BASIC_ENABLED: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+      GF_PLUGINS_PREINSTALL_DISABLED: "true"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana-dashboards/system-status.json
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana-dashboards:ro
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      - prometheus
+    restart: unless-stopped
+
+volumes:
+  poc_prometheus:

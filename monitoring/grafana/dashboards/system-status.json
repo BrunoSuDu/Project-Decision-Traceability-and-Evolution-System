@@ -1,0 +1,1384 @@
+{
+ "uid": "iacd-status",
+ "title": "IACD system status",
+ "tags": [
+  "iacd"
+ ],
+ "schemaVersion": 41,
+ "version": 2,
+ "editable": false,
+ "refresh": "5s",
+ "timezone": "browser",
+ "time": {
+  "from": "now-30m",
+  "to": "now"
+ },
+ "templating": {
+  "list": []
+ },
+ "annotations": {
+  "list": []
+ },
+ "panels": [
+  {
+   "id": 1,
+   "type": "row",
+   "title": "Health: is everything running?",
+   "collapsed": false,
+   "gridPos": {
+    "x": 0,
+    "y": 0,
+    "w": 24,
+    "h": 1
+   },
+   "panels": []
+  },
+  {
+   "id": 2,
+   "type": "stat",
+   "title": "Web/API",
+   "description": "Health check of the web application.",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "iacd-prometheus"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 1,
+    "w": 4,
+    "h": 3
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "iacd-prometheus"
+     },
+     "expr": "iacd_web_up",
+     "legendFormat": "",
+     "instant": true,
+     "range": false
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "noValue": "No data",
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "#9c9c9c",
+        "value": null
+       }
+      ]
+     },
+     "mappings": [
+      {
+       "type": "value",
+       "options": {
+        "1": {
+         "text": "✓ Up",
+         "color": "#53c556",
+         "index": 0
+        },
+        "0": {
+         "text": "✕ Down",
+         "color": "#eb6263",
+         "index": 1
+        }
+       }
+      }
+     ]
+    },
+    "overrides": []
+   },
+   "options": {
+    "colorMode": "value",
+    "graphMode": "none",
+    "justifyMode": "center",
+    "textMode": "auto",
+    "orientation": "auto",
+    "wideLayout": false,
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "text": {
+     "valueSize": 26,
+     "titleSize": 14
+    }
+   }
+  },
+  {
+   "id": 3,
+   "type": "stat",
+   "title": "Database",
+   "description": "The database accepts a query.",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "iacd-prometheus"
+   },
+   "gridPos": {
+    "x": 4,
+    "y": 1,
+    "w": 4,
+    "h": 3
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "iacd-prometheus"
+     },
+     "expr": "iacd_database_up",
+     "legendFormat": "",
+     "instant": true,
+     "range": false
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "noValue": "No data",
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "#9c9c9c",
+        "value": null
+       }
+      ]
+     },
+     "mappings": [
+      {
+       "type": "value",
+       "options": {
+        "1": {
+         "text": "✓ Up",
+         "color": "#53c556",
+         "index": 0
+        },
+        "0": {
+         "text": "✕ Down",
+         "color": "#eb6263",
+         "index": 1
+        }
+       }
+      }
+     ]
+    },
+    "overrides": []
+   },
+   "options": {
+    "colorMode": "value",
+    "graphMode": "none",
+    "justifyMode": "center",
+    "textMode": "auto",
+    "orientation": "auto",
+    "wideLayout": false,
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "text": {
+     "valueSize": 26,
+     "titleSize": 14
+    }
+   }
+  },
+  {
+   "id": 4,
+   "type": "stat",
+   "title": "Model service",
+   "description": "Checked only when a real model is configured.",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "iacd-prometheus"
+   },
+   "gridPos": {
+    "x": 8,
+    "y": 1,
+    "w": 4,
+    "h": 3
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "iacd-prometheus"
+     },
+     "expr": "iacd_model_service_up",
+     "legendFormat": "",
+     "instant": true,
+     "range": false
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "noValue": "Not used",
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "#9c9c9c",
+        "value": null
+       }
+      ]
+     },
+     "mappings": [
+      {
+       "type": "value",
+       "options": {
+        "1": {
+         "text": "✓ Up",
+         "color": "#53c556",
+         "index": 0
+        },
+        "0": {
+         "text": "✕ Down",
+         "color": "#eb6263",
+         "index": 1
+        }
+       }
+      }
+     ]
+    },
+    "overrides": []
+   },
+   "options": {
+    "colorMode": "value",
+    "graphMode": "none",
+    "justifyMode": "center",
+    "textMode": "auto",
+    "orientation": "auto",
+    "wideLayout": false,
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "text": {
+     "valueSize": 26,
+     "titleSize": 14
+    }
+   }
+  },
+  {
+   "id": 5,
+   "type": "stat",
+   "title": "Worker last active",
+   "description": "Time since the worker last recorded anything. An idle worker checks the source every POLL_INTERVAL_SECONDS (60 s by default). During one long model call nothing is recorded, so yellow with a running task can be normal; red needs a look.",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "iacd-prometheus"
+   },
+   "gridPos": {
+    "x": 12,
+    "y": 1,
+    "w": 4,
+    "h": 3
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "iacd-prometheus"
+     },
+     "expr": "time() - iacd_worker_last_activity_timestamp_seconds",
+     "legendFormat": "",
+     "instant": true,
+     "range": false
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "s",
+     "decimals": 0,
+     "noValue": "Never",
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "#53c556",
+        "value": null
+       },
+       {
+        "color": "#fbb315",
+        "value": 90
+       },
+       {
+        "color": "#eb6263",
+        "value": 600
+       }
+      ]
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "colorMode": "value",
+    "graphMode": "none",
+    "justifyMode": "center",
+    "textMode": "auto",
+    "orientation": "auto",
+    "wideLayout": false,
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "text": {
+     "valueSize": 26,
+     "titleSize": 14
+    }
+   }
+  },
+  {
+   "id": 6,
+   "type": "stat",
+   "title": "Newest commit",
+   "description": "Has the newest commit the worker has seen been analysed?",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "iacd-prometheus"
+   },
+   "gridPos": {
+    "x": 16,
+    "y": 1,
+    "w": 4,
+    "h": 3
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "iacd-prometheus"
+     },
+     "expr": "iacd_source_up_to_date",
+     "legendFormat": "",
+     "instant": true,
+     "range": false
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "noValue": "No data",
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "#9c9c9c",
+        "value": null
+       }
+      ]
+     },
+     "mappings": [
+      {
+       "type": "value",
+       "options": {
+        "1": {
+         "text": "✓ Analysed",
+         "color": "#53c556",
+         "index": 0
+        },
+        "0": {
+         "text": "! Not analysed",
+         "color": "#fbb315",
+         "index": 1
+        }
+       }
+      }
+     ]
+    },
+    "overrides": []
+   },
+   "options": {
+    "colorMode": "value",
+    "graphMode": "none",
+    "justifyMode": "center",
+    "textMode": "auto",
+    "orientation": "auto",
+    "wideLayout": false,
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "text": {
+     "valueSize": 26,
+     "titleSize": 14
+    }
+   }
+  },
+  {
+   "id": 7,
+   "type": "stat",
+   "title": "Newest task",
+   "description": "A failed task waits for a manual retry on the Tasks page.",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "iacd-prometheus"
+   },
+   "gridPos": {
+    "x": 20,
+    "y": 1,
+    "w": 4,
+    "h": 3
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "iacd-prometheus"
+     },
+     "expr": "iacd_latest_task_failed",
+     "legendFormat": "",
+     "instant": true,
+     "range": false
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "noValue": "No task",
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "#9c9c9c",
+        "value": null
+       }
+      ]
+     },
+     "mappings": [
+      {
+       "type": "value",
+       "options": {
+        "1": {
+         "text": "✕ Failed",
+         "color": "#eb6263",
+         "index": 0
+        },
+        "0": {
+         "text": "✓ Not failed",
+         "color": "#53c556",
+         "index": 1
+        }
+       }
+      }
+     ]
+    },
+    "overrides": []
+   },
+   "options": {
+    "colorMode": "value",
+    "graphMode": "none",
+    "justifyMode": "center",
+    "textMode": "auto",
+    "orientation": "auto",
+    "wideLayout": false,
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "text": {
+     "valueSize": 26,
+     "titleSize": 14
+    }
+   }
+  },
+  {
+   "id": 8,
+   "type": "state-timeline",
+   "title": "Availability over time (red: no answer)",
+   "description": "Red marks when a component did not answer. Worker active: it recorded something in the last 90 s, so a long model call can also show red. Gaps mean no measurement.",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "iacd-prometheus"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 4,
+    "w": 24,
+    "h": 5
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "iacd-prometheus"
+     },
+     "expr": "iacd_web_up",
+     "legendFormat": "Web/API",
+     "instant": false,
+     "range": true
+    },
+    {
+     "refId": "B",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "iacd-prometheus"
+     },
+     "expr": "iacd_database_up",
+     "legendFormat": "Database",
+     "instant": false,
+     "range": true
+    },
+    {
+     "refId": "C",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "iacd-prometheus"
+     },
+     "expr": "iacd_model_service_up",
+     "legendFormat": "Model service",
+     "instant": false,
+     "range": true
+    },
+    {
+     "refId": "D",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "iacd-prometheus"
+     },
+     "expr": "time() - iacd_worker_last_activity_timestamp_seconds < bool 90",
+     "legendFormat": "Worker active",
+     "instant": false,
+     "range": true
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "fillOpacity": 80,
+      "lineWidth": 0
+     },
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "#9c9c9c",
+        "value": null
+       }
+      ]
+     },
+     "mappings": [
+      {
+       "type": "value",
+       "options": {
+        "1": {
+         "text": "OK",
+         "color": "#2b7a45",
+         "index": 0
+        },
+        "0": {
+         "text": "No answer",
+         "color": "#dc3c3d",
+         "index": 1
+        }
+       }
+      }
+     ]
+    },
+    "overrides": []
+   },
+   "options": {
+    "showValue": "never",
+    "rowHeight": 0.6,
+    "mergeValues": true,
+    "alignValue": "left",
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom",
+     "showLegend": true
+    },
+    "tooltip": {
+     "mode": "single",
+     "sort": "none"
+    }
+   }
+  },
+  {
+   "id": 9,
+   "type": "row",
+   "title": "Work: what is the worker doing?",
+   "collapsed": false,
+   "gridPos": {
+    "x": 0,
+    "y": 9,
+    "w": 24,
+    "h": 1
+   },
+   "panels": []
+  },
+  {
+   "id": 10,
+   "type": "gauge",
+   "title": "Newest task progress",
+   "description": "Units finished out of the units in the task's plan.",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "iacd-prometheus"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 10,
+    "w": 5,
+    "h": 5
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "iacd-prometheus"
+     },
+     "expr": "iacd_latest_task_units{kind=\"completed\"} / ignoring(kind) (iacd_latest_task_units{kind=\"required\"} > 0)",
+     "legendFormat": "",
+     "instant": true,
+     "range": false
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "percentunit",
+     "min": 0,
+     "max": 1,
+     "decimals": 0,
+     "noValue": "No plan yet",
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "#338ced",
+        "value": null
+       }
+      ]
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "showThresholdLabels": false,
+    "showThresholdMarkers": false,
+    "text": {
+     "valueSize": 28
+    }
+   }
+  },
+  {
+   "id": 11,
+   "type": "timeseries",
+   "title": "Tasks waiting and running",
+   "description": "The load on the single worker.",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "iacd-prometheus"
+   },
+   "gridPos": {
+    "x": 5,
+    "y": 10,
+    "w": 10,
+    "h": 5
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "iacd-prometheus"
+     },
+     "expr": "sum(iacd_tasks{state=\"Running\"})",
+     "legendFormat": "Running",
+     "instant": false,
+     "range": true
+    },
+    {
+     "refId": "B",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "iacd-prometheus"
+     },
+     "expr": "sum(iacd_tasks{state=\"Queued\"})",
+     "legendFormat": "Waiting",
+     "instant": false,
+     "range": true
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "min": 0,
+     "custom": {
+      "drawStyle": "line",
+      "lineWidth": 2,
+      "fillOpacity": 18,
+      "gradientMode": "opacity",
+      "showPoints": "never",
+      "spanNulls": false,
+      "axisBorderShow": false,
+      "lineInterpolation": "stepAfter",
+      "axisSoftMax": 2
+     },
+     "decimals": 0
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Running"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#338ced"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Waiting"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#e76624"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom",
+     "showLegend": true
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "none"
+    }
+   }
+  },
+  {
+   "id": 12,
+   "type": "timeseries",
+   "title": "Units completed",
+   "description": "Running totals. Reused units were already analysed with the same configuration.",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "iacd-prometheus"
+   },
+   "gridPos": {
+    "x": 15,
+    "y": 10,
+    "w": 9,
+    "h": 5
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "iacd-prometheus"
+     },
+     "expr": "iacd_units_completed_total{source=\"analysed\"}",
+     "legendFormat": "Analysed by AI",
+     "instant": false,
+     "range": true
+    },
+    {
+     "refId": "B",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "iacd-prometheus"
+     },
+     "expr": "iacd_units_completed_total{source=\"reused\"}",
+     "legendFormat": "Reused, no AI call",
+     "instant": false,
+     "range": true
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "min": 0,
+     "custom": {
+      "drawStyle": "line",
+      "lineWidth": 2,
+      "fillOpacity": 18,
+      "gradientMode": "opacity",
+      "showPoints": "never",
+      "spanNulls": false,
+      "axisBorderShow": false,
+      "lineInterpolation": "stepAfter"
+     },
+     "decimals": 0
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Analysed by AI"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#338ced"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Reused, no AI call"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#00a888"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom",
+     "showLegend": true
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "none"
+    }
+   }
+  },
+  {
+   "id": 13,
+   "type": "row",
+   "title": "Results: what came out, and how fast?",
+   "collapsed": false,
+   "gridPos": {
+    "x": 0,
+    "y": 15,
+    "w": 24,
+    "h": 1
+   },
+   "panels": []
+  },
+  {
+   "id": 14,
+   "type": "stat",
+   "title": "Finished attempts",
+   "description": "All stored attempts. Interrupted: the worker stopped while the task ran and recovery marked it Failed.",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "iacd-prometheus"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 16,
+    "w": 8,
+    "h": 4
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "iacd-prometheus"
+     },
+     "expr": "iacd_task_attempts_finished_total{result=\"completed\"}",
+     "legendFormat": "Completed",
+     "instant": true,
+     "range": false
+    },
+    {
+     "refId": "B",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "iacd-prometheus"
+     },
+     "expr": "iacd_task_attempts_finished_total{result=\"failed\"}",
+     "legendFormat": "Failed",
+     "instant": true,
+     "range": false
+    },
+    {
+     "refId": "C",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "iacd-prometheus"
+     },
+     "expr": "iacd_task_attempts_finished_total{result=\"interrupted\"}",
+     "legendFormat": "Interrupted",
+     "instant": true,
+     "range": false
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "decimals": 0,
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "#efefef",
+        "value": null
+       }
+      ]
+     }
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Failed"
+      },
+      "properties": [
+       {
+        "id": "thresholds",
+        "value": {
+         "mode": "absolute",
+         "steps": [
+          {
+           "color": "#9c9c9c",
+           "value": null
+          },
+          {
+           "color": "#eb6263",
+           "value": 1
+          }
+         ]
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Interrupted"
+      },
+      "properties": [
+       {
+        "id": "thresholds",
+        "value": {
+         "mode": "absolute",
+         "steps": [
+          {
+           "color": "#9c9c9c",
+           "value": null
+          },
+          {
+           "color": "#fbb315",
+           "value": 1
+          }
+         ]
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "colorMode": "value",
+    "graphMode": "none",
+    "justifyMode": "center",
+    "textMode": "value_and_name",
+    "orientation": "vertical",
+    "wideLayout": false,
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "text": {
+     "valueSize": 30,
+     "titleSize": 14
+    }
+   }
+  },
+  {
+   "id": 15,
+   "type": "stat",
+   "title": "Time per analysed unit",
+   "description": "Exact values over all stored, newly analysed units. Derived from completion times.",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "iacd-prometheus"
+   },
+   "gridPos": {
+    "x": 8,
+    "y": 16,
+    "w": 8,
+    "h": 4
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "iacd-prometheus"
+     },
+     "expr": "iacd_unit_duration_seconds{quantile=\"0.5\"}",
+     "legendFormat": "Median",
+     "instant": true,
+     "range": false
+    },
+    {
+     "refId": "B",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "iacd-prometheus"
+     },
+     "expr": "iacd_unit_duration_seconds{quantile=\"0.95\"}",
+     "legendFormat": "95% within",
+     "instant": true,
+     "range": false
+    },
+    {
+     "refId": "C",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "iacd-prometheus"
+     },
+     "expr": "iacd_unit_duration_seconds{quantile=~\"1|1[.]0\"}",
+     "legendFormat": "Slowest",
+     "instant": true,
+     "range": false
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "s",
+     "decimals": 1,
+     "noValue": "No data",
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "#efefef",
+        "value": null
+       }
+      ]
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "colorMode": "value",
+    "graphMode": "none",
+    "justifyMode": "center",
+    "textMode": "value_and_name",
+    "orientation": "vertical",
+    "wideLayout": false,
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "text": {
+     "valueSize": 30,
+     "titleSize": 14
+    }
+   }
+  },
+  {
+   "id": 16,
+   "type": "bargauge",
+   "title": "Decision candidates",
+   "description": "What the analysis produced and how far human review has got.",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "iacd-prometheus"
+   },
+   "gridPos": {
+    "x": 16,
+    "y": 16,
+    "w": 8,
+    "h": 4
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "iacd-prometheus"
+     },
+     "expr": "iacd_candidates{state=\"pending\"}",
+     "legendFormat": "Pending",
+     "instant": true,
+     "range": false
+    },
+    {
+     "refId": "B",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "iacd-prometheus"
+     },
+     "expr": "iacd_candidates{state=\"approved\"}",
+     "legendFormat": "Approved",
+     "instant": true,
+     "range": false
+    },
+    {
+     "refId": "C",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "iacd-prometheus"
+     },
+     "expr": "iacd_candidates{state=\"rejected\"}",
+     "legendFormat": "Rejected",
+     "instant": true,
+     "range": false
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "min": 0,
+     "decimals": 0,
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "#338ced"
+     },
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "#338ced",
+        "value": null
+       }
+      ]
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "orientation": "horizontal",
+    "displayMode": "basic",
+    "showUnfilled": true,
+    "valueMode": "text",
+    "namePlacement": "left",
+    "sizing": "manual",
+    "minVizHeight": 10,
+    "maxVizHeight": 18,
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "text": {
+     "valueSize": 16,
+     "titleSize": 12
+    }
+   }
+  },
+  {
+   "id": 17,
+   "type": "row",
+   "title": "Resources: is anything slow or full?",
+   "collapsed": false,
+   "gridPos": {
+    "x": 0,
+    "y": 20,
+    "w": 24,
+    "h": 1
+   },
+   "panels": []
+  },
+  {
+   "id": 18,
+   "type": "timeseries",
+   "title": "Web/API response time",
+   "description": "Includes one database query. Gaps mean the check failed.",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "iacd-prometheus"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 21,
+    "w": 12,
+    "h": 5
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "iacd-prometheus"
+     },
+     "expr": "iacd_web_health_seconds",
+     "legendFormat": "Health check",
+     "instant": false,
+     "range": true
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "s",
+     "min": 0,
+     "custom": {
+      "drawStyle": "line",
+      "lineWidth": 2,
+      "fillOpacity": 18,
+      "gradientMode": "opacity",
+      "showPoints": "never",
+      "spanNulls": false,
+      "axisBorderShow": false,
+      "lineInterpolation": "linear"
+     }
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Health check"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#338ced"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom",
+     "showLegend": false
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "none"
+    }
+   }
+  },
+  {
+   "id": 19,
+   "type": "timeseries",
+   "title": "Model GPU memory",
+   "description": "The model service unloads an idle model after a few minutes. Empty without a real model.",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "iacd-prometheus"
+   },
+   "gridPos": {
+    "x": 12,
+    "y": 21,
+    "w": 12,
+    "h": 5
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "iacd-prometheus"
+     },
+     "expr": "iacd_model_gpu_memory_bytes",
+     "legendFormat": "GPU memory",
+     "instant": false,
+     "range": true
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "bytes",
+     "min": 0,
+     "custom": {
+      "drawStyle": "line",
+      "lineWidth": 2,
+      "fillOpacity": 18,
+      "gradientMode": "opacity",
+      "showPoints": "never",
+      "spanNulls": false,
+      "axisBorderShow": false,
+      "lineInterpolation": "linear"
+     },
+     "decimals": 1
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "GPU memory"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#00a888"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom",
+     "showLegend": false
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "none"
+    }
+   }
+  }
+ ]
+}

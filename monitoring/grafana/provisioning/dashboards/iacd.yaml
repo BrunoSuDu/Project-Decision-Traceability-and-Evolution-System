@@ -1,0 +1,8 @@
+apiVersion: 1
+providers:
+  - name: iacd
+    type: file
+    updateIntervalSeconds: 30   # poll: Windows bind mounts send no file-change events
+    allowUiUpdates: false
+    options:
+      path: /var/lib/grafana-dashboards

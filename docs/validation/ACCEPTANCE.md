@@ -246,3 +246,18 @@ Working tree on branch `feat/task-diagnostic-logs` branched from `feat/k8s-deplo
 | Local SC-09 demonstration (`LOG_FORMAT=text`) | Same setup with `LOG_FORMAT=text`; obtained `task-febb6544a61d403197068bb7281e0b7f` from `python -m task_runtime status` and filtered with one `grep` command: matched all 8 task lifecycle lines through `event=task_failed stage=analyse ... step=file ... error_code=provider_unavailable` |
 
 Not checked: Docker Compose (`compose.poc.yaml`), Kubernetes/minikube (`k8s/`, `kubectl logs`, `--previous`), PostgreSQL-backed runs and a real Ollama model. SC-09 is evidenced locally only; Compose and Kubernetes verification remain open until an authorized deployment check is run.
+
+## Repeated NFR-02 and NFR-03 measurements, 2026-12-15 (Europe/London)
+
+Local branch `integration/final-demo` at ba95d31 (develop 8d9520a with the Kubernetes, timeline, diagnostic-log and monitoring work), image `iacd-runtime:final`. Laptop with Core i7-12700H, 32 GB, RTX 3070 Ti Laptop GPU; Windows 11, Docker 27.3.1, PostgreSQL container. Script: `scripts/measure_nfr.py`; raw data: [evidence/2026-12-15-nfr](evidence/2026-12-15-nfr/). The criteria are AC-12 and AC-13 as written above before these runs. They set no time limit, so times are observations, not passes.
+
+| Criterion | Measurement | Result |
+| --- | --- | --- |
+| AC-12 / NFR-02 | 20 repeated syncs, scripted analyser, 67 units, 3 approved edited decisions | 1340 of 1340 units reused; counts and every stored decision unchanged after each repeat; 0 duplicates |
+| AC-12 / NFR-02 | 10 repeated syncs, `qwen3.5:4b-q4_K_M`, this repository's 26 units, no approved decision stored | 260 of 260 units reused; counts and every stored decision unchanged; 0 duplicates |
+| AC-13 / NFR-03 | Worker killed 20 times at random moments **while analysing** (scripted analyser) | 18 interruptions counted, 18 recovered; 2 tasks finished before the kill and are not counted. In 16 of 18, new units of that task were already saved |
+| AC-13 / NFR-03 | Worker killed 20 times **while planning** (scripted analyser) | 20 of 20 recovered |
+
+"Recovered" means all of: Failed with a message starting "Interrupted", retry Completed, no duplicate, and exactly one candidate per commit. From `docker compose start worker` to the Failed state took 3.4-3.7 s (median 3.5 s analysing, 3.6 s planning); this includes the Docker command. Stored decisions stayed readable in all 40 trials with the worker down (NFR-04, browsing only).
+
+Limits: one machine, one worker, synthetic source for the interruption trials, kills by `docker compose kill` only. The database, model service and host were not interrupted in these trials. The first planning-phase set was meant to hit analysis; its raw data showed that no kill did, so the analysis-phase set was added and both are reported.

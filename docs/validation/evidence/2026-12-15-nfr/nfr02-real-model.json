@@ -1,0 +1,132 @@
+{
+ "measurement": "nfr02",
+ "started_at": "2026-12-15T14:23:53+00:00",
+ "finished_at": "2026-12-15T14:44:48+00:00",
+ "criterion": "unique record counts and approved edits are preserved",
+ "before": {
+  "counts": {
+   "evidence": 453,
+   "change_sets": 26,
+   "analysis_runs": 26,
+   "candidates": 27,
+   "candidate_citations": 42,
+   "reviews": 0
+  },
+  "all_candidates_md5": "588cacc12f8023ec8ca58dfece49a18a",
+  "approved_md5": ""
+ },
+ "after": {
+  "counts": {
+   "evidence": 453,
+   "change_sets": 26,
+   "analysis_runs": 26,
+   "candidates": 27,
+   "candidate_citations": 42,
+   "reviews": 0
+  },
+  "all_candidates_md5": "588cacc12f8023ec8ca58dfece49a18a",
+  "approved_md5": ""
+ },
+ "approved_edits_at_start": 0,
+ "duplicates": {
+  "runs_sharing_an_analysis_key": 0,
+  "change_sets_analysed_twice": 0,
+  "repeated_candidates": 0
+ },
+ "repeats": [
+  {
+   "repeat": 1,
+   "state": "Completed",
+   "units": 26,
+   "units_reused": 26,
+   "seconds": 117.84,
+   "records_unchanged": true
+  },
+  {
+   "repeat": 2,
+   "state": "Completed",
+   "units": 26,
+   "units_reused": 26,
+   "seconds": 113.36,
+   "records_unchanged": true
+  },
+  {
+   "repeat": 3,
+   "state": "Completed",
+   "units": 26,
+   "units_reused": 26,
+   "seconds": 111.08,
+   "records_unchanged": true
+  },
+  {
+   "repeat": 4,
+   "state": "Completed",
+   "units": 26,
+   "units_reused": 26,
+   "seconds": 117.94,
+   "records_unchanged": true
+  },
+  {
+   "repeat": 5,
+   "state": "Completed",
+   "units": 26,
+   "units_reused": 26,
+   "seconds": 124.73,
+   "records_unchanged": true
+  },
+  {
+   "repeat": 6,
+   "state": "Completed",
+   "units": 26,
+   "units_reused": 26,
+   "seconds": 120.19,
+   "records_unchanged": true
+  },
+  {
+   "repeat": 7,
+   "state": "Completed",
+   "units": 26,
+   "units_reused": 26,
+   "seconds": 120.19,
+   "records_unchanged": true
+  },
+  {
+   "repeat": 8,
+   "state": "Completed",
+   "units": 26,
+   "units_reused": 26,
+   "seconds": 113.09,
+   "records_unchanged": true
+  },
+  {
+   "repeat": 9,
+   "state": "Completed",
+   "units": 26,
+   "units_reused": 26,
+   "seconds": 113.28,
+   "records_unchanged": true
+  },
+  {
+   "repeat": 10,
+   "state": "Completed",
+   "units": 26,
+   "units_reused": 26,
+   "seconds": 101.75,
+   "records_unchanged": true
+  }
+ ],
+ "summary": {
+  "repeats": 10,
+  "completed": 10,
+  "approved_edits_at_start": 0,
+  "units_checked": 260,
+  "units_reused": 260,
+  "repeats_with_any_change": 0,
+  "seconds": {
+   "n": 10,
+   "min": 101.75,
+   "median": 115.6,
+   "max": 124.73
+  }
+ }
+}

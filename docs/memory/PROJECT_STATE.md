@@ -94,3 +94,7 @@ On the task branch `feat/task-diagnostic-logs` branched from `feat/k8s-deploymen
 ## Addendum: runtime monitoring, 2026-12-15 (Europe/London)
 
 On the local branch `feat/runtime-metrics` from develop 8d9520a (uncommitted at recording), a read-only metrics exporter (`task_runtime/metrics.py`), Prometheus and a Grafana dashboard were added in an optional `compose.monitoring.yaml`, after the requester relayed the teacher's advice to make the running state visible. Web, worker and schema are unchanged. 120 tests run, 116 passed, 4 PostgreSQL-only skipped. A Compose run the same day checked the dashboard, worker interruption and retry, a database outage and a real-model task on a synthetic four-commit source; it also found OF-34. See [ADR-0006](../decisions/ADR-0006-runtime-monitoring.md), the [runbook](../runbooks/MONITORING.md) and the [session](sessions/2026-12-15-runtime-monitoring.md).
+
+## Addendum: local integration and NFR measurements, 2026-12-15 (Europe/London)
+
+The requester asked to merge the open work locally and measure. Local branch `integration/final-demo` (not pushed) combines develop 8d9520a with `feat/k8s-deployment`, `feat/timeline-graph`, and the then-uncommitted diagnostic-log and monitoring changes. The only conflicts were sections appended to the same documents; both sides were kept. 143 tests pass on PostgreSQL, none skipped. NFR-02 and NFR-03 were measured repeatedly, see [acceptance](../validation/ACCEPTANCE.md) and the [session](sessions/2026-12-15-nfr-measurements.md). PRs #11 and #12 are unchanged and still unreviewed.

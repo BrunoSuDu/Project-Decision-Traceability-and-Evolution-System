@@ -1,0 +1,212 @@
+{
+ "measurement": "nfr02",
+ "started_at": "2026-12-15T13:37:30+00:00",
+ "finished_at": "2026-12-15T13:52:52+00:00",
+ "criterion": "unique record counts and approved edits are preserved",
+ "before": {
+  "counts": {
+   "evidence": 134,
+   "change_sets": 67,
+   "analysis_runs": 67,
+   "candidates": 67,
+   "candidate_citations": 67,
+   "reviews": 4
+  },
+  "all_candidates_md5": "698605bc28ce59cd87560045e178df36",
+  "approved_md5": "5c459fa3b312c9505ccd27b16f2a44bf"
+ },
+ "after": {
+  "counts": {
+   "evidence": 134,
+   "change_sets": 67,
+   "analysis_runs": 67,
+   "candidates": 67,
+   "candidate_citations": 67,
+   "reviews": 4
+  },
+  "all_candidates_md5": "698605bc28ce59cd87560045e178df36",
+  "approved_md5": "5c459fa3b312c9505ccd27b16f2a44bf"
+ },
+ "approved_edits_at_start": 3,
+ "duplicates": {
+  "runs_sharing_an_analysis_key": 0,
+  "change_sets_analysed_twice": 0,
+  "repeated_candidates": 0
+ },
+ "repeats": [
+  {
+   "repeat": 1,
+   "state": "Completed",
+   "units": 67,
+   "units_reused": 67,
+   "seconds": 35.94,
+   "records_unchanged": true
+  },
+  {
+   "repeat": 2,
+   "state": "Completed",
+   "units": 67,
+   "units_reused": 67,
+   "seconds": 38.3,
+   "records_unchanged": true
+  },
+  {
+   "repeat": 3,
+   "state": "Completed",
+   "units": 67,
+   "units_reused": 67,
+   "seconds": 33.83,
+   "records_unchanged": true
+  },
+  {
+   "repeat": 4,
+   "state": "Completed",
+   "units": 67,
+   "units_reused": 67,
+   "seconds": 33.94,
+   "records_unchanged": true
+  },
+  {
+   "repeat": 5,
+   "state": "Completed",
+   "units": 67,
+   "units_reused": 67,
+   "seconds": 33.78,
+   "records_unchanged": true
+  },
+  {
+   "repeat": 6,
+   "state": "Completed",
+   "units": 67,
+   "units_reused": 67,
+   "seconds": 36.05,
+   "records_unchanged": true
+  },
+  {
+   "repeat": 7,
+   "state": "Completed",
+   "units": 67,
+   "units_reused": 67,
+   "seconds": 33.81,
+   "records_unchanged": true
+  },
+  {
+   "repeat": 8,
+   "state": "Completed",
+   "units": 67,
+   "units_reused": 67,
+   "seconds": 36.11,
+   "records_unchanged": true
+  },
+  {
+   "repeat": 9,
+   "state": "Completed",
+   "units": 67,
+   "units_reused": 67,
+   "seconds": 33.92,
+   "records_unchanged": true
+  },
+  {
+   "repeat": 10,
+   "state": "Completed",
+   "units": 67,
+   "units_reused": 67,
+   "seconds": 33.81,
+   "records_unchanged": true
+  },
+  {
+   "repeat": 11,
+   "state": "Completed",
+   "units": 67,
+   "units_reused": 67,
+   "seconds": 35.98,
+   "records_unchanged": true
+  },
+  {
+   "repeat": 12,
+   "state": "Completed",
+   "units": 67,
+   "units_reused": 67,
+   "seconds": 38.33,
+   "records_unchanged": true
+  },
+  {
+   "repeat": 13,
+   "state": "Completed",
+   "units": 67,
+   "units_reused": 67,
+   "seconds": 36.03,
+   "records_unchanged": true
+  },
+  {
+   "repeat": 14,
+   "state": "Completed",
+   "units": 67,
+   "units_reused": 67,
+   "seconds": 38.22,
+   "records_unchanged": true
+  },
+  {
+   "repeat": 15,
+   "state": "Completed",
+   "units": 67,
+   "units_reused": 67,
+   "seconds": 38.3,
+   "records_unchanged": true
+  },
+  {
+   "repeat": 16,
+   "state": "Completed",
+   "units": 67,
+   "units_reused": 67,
+   "seconds": 38.3,
+   "records_unchanged": true
+  },
+  {
+   "repeat": 17,
+   "state": "Completed",
+   "units": 67,
+   "units_reused": 67,
+   "seconds": 40.62,
+   "records_unchanged": true
+  },
+  {
+   "repeat": 18,
+   "state": "Completed",
+   "units": 67,
+   "units_reused": 67,
+   "seconds": 38.33,
+   "records_unchanged": true
+  },
+  {
+   "repeat": 19,
+   "state": "Completed",
+   "units": 67,
+   "units_reused": 67,
+   "seconds": 38.17,
+   "records_unchanged": true
+  },
+  {
+   "repeat": 20,
+   "state": "Completed",
+   "units": 67,
+   "units_reused": 67,
+   "seconds": 33.72,
+   "records_unchanged": true
+  }
+ ],
+ "summary": {
+  "repeats": 20,
+  "completed": 20,
+  "approved_edits_at_start": 3,
+  "units_checked": 1340,
+  "units_reused": 1340,
+  "repeats_with_any_change": 0,
+  "seconds": {
+   "n": 20,
+   "min": 33.72,
+   "median": 36.04,
+   "max": 40.62
+  }
+ }
+}

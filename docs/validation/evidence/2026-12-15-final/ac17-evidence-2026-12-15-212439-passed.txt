@@ -1,0 +1,75 @@
+SETUP TEST FOR NFR-07 / AC-17
+Started: 2026-12-15T20:55:25+00:00
+Tester: David
+Computer: Windows-11-10.0.26300-SP0, Intel64 Family 6 Model 165 Stepping 2, GenuineIntel
+
+1. Tools
+  git version 2.56.0.windows.3
+  Docker engine 29.8.2
+  Docker Compose version v5.5.1
+  GPU NVIDIA GeForce GTX 1660 Ti, 6144 MiB
+  AI: qwen3.5:4b-q4_K_M (nvidia)
+  Free disk space: 37 GB
+
+2. Fresh clone of develop
+> git clone --branch develop https://github.com/BrunoSuDu/Project-Decision-Traceability-and-Evolution-System.git ~\iacd-setup-test\app
+  Version: 878a3a0 2026-12-15T20:15:17Z Merge pull request #13 from BrunoSuDu/integration/final-demo
+
+3. Synthetic sample repository and settings
+  1054170 feat: send reminder emails from a background process
+  ec76f13 style: format loans.py
+  538441d feat: store book loans in SQLite
+
+4. Start (commands from docs/runbooks/C_RUNTIME.md)
+> docker compose -p iacd-ac17 -f compose.poc.yaml --profile nvidia build web
+> docker compose -p iacd-ac17 -f compose.poc.yaml --profile nvidia up -d --wait --no-build ollama-nvidia
+> docker compose -p iacd-ac17 -f compose.poc.yaml --profile nvidia exec ollama-nvidia ollama pull qwen3.5:4b-q4_K_M
+> docker compose -p iacd-ac17 -f compose.poc.yaml --profile nvidia up -d --wait --no-build
+SERVICE         IMAGE                  STATUS
+db              postgres:17            Up 25 seconds (healthy)
+ollama-nvidia   ollama/ollama:0.40.3   Up 6 minutes
+web             iacd-runtime:local     Up 19 seconds (healthy)
+worker          iacd-runtime:local     Up 19 seconds (healthy)
+  Health: {'status': 'ok', 'storage_adapter': 'postgresql'}
+
+5. Import and analysis
+  Running   0/3 units, revision 1054170 
+  Running   1/3 units, revision 1054170 
+  Running   2/3 units, revision 1054170 
+  Completed 3/3 units, revision 1054170 
+  2 decision proposals
+
+6. New commits are detected without a manual sync
+  Running   None/None units, revision - 
+  Running   3/4 units, revision dc66a3f 
+  Completed 4/4 units, revision dc66a3f 
+  Task seen 8.1 s after the commits (check interval 10 s)
+
+7. Review, timeline and questions
+  approved  Use SQLite to store book loans in the first version
+  approved  Adopting a background process instead of a message broker for sending reminder emails
+  approved  Replace SQLite with PostgreSQL
+  Timeline records: 3; approved: 3
+  Question asked by this script: Why did the project move from SQLite to PostgreSQL?
+  Status: answered
+  Answer: The project moved from SQLite to PostgreSQL to resolve data loss issues caused by SQLite's inability to handle concurrent writes when two desks register loans simultaneously. [2 source(s)]
+
+8. What the tester saw
+  Did you review a proposal in the browser (edit, approve)? Yes
+  Did the Timeline show the approved decisions? Yes
+  Did Questions answer with a source you could open? Yes
+  Remarks: y
+
+9. Final state
+  Completed 4/4 units, revision dc66a3f 
+  Completed 3/3 units, revision 1054170 
+  Sample repository unchanged by the system: True
+  start             OK
+  import            OK
+  update detection  OK
+  review            OK
+  timeline          OK
+  chat              OK
+
+AC-17: all parts shown on this computer
+Finished: 2026-12-15T21:24:39+00:00

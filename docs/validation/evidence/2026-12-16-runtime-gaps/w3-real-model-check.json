@@ -1,0 +1,68 @@
+{
+  "recorded_at": "2026-12-16T02:13:25Z",
+  "initial_import": {
+    "task_id": "task-aa66e463caa041eea45cb7e86c8037b2",
+    "state": "Completed",
+    "units": "5/5",
+    "wall_s": 102.67
+  },
+  "ollama_ps_after_import": "NAME                 ID              SIZE      PROCESSOR    CONTEXT    RUNNER      UNTIL               \nqwen3.5:4b-q4_K_M    d8b0f5e9760c    3.6 GB    100% GPU     16384      llamacpp    29 minutes from now",
+  "pause_retry_test": {
+    "task_id": "task-e7b19c1e024d44bea6083fa8f4ae7400",
+    "timeout_setting_s": 20,
+    "state": "Completed",
+    "attempts": 1,
+    "units": "6/6",
+    "wall_s": 4.67,
+    "plan_frozen": {
+      "commits": 5,
+      "commits_read": 1,
+      "commits_reused": 4,
+      "duration_ms": 1486
+    },
+    "timeout_observed": true,
+    "model_calls": [
+      {
+        "ts": "2026-12-16T02:12:58.309+00:00",
+        "step": "file",
+        "unit_id": "cs-c99ec2a14a0b53fccb249771",
+        "outcome": "ProviderTimeout",
+        "duration_ms": 20027,
+        "actual_model": null,
+        "error_type": "ProviderTimeout",
+        "message": "Model call file failed (ProviderTimeout); retrying once"
+      },
+      {
+        "ts": "2026-12-16T02:13:01.816+00:00",
+        "step": "file",
+        "unit_id": "cs-c99ec2a14a0b53fccb249771",
+        "outcome": "ok",
+        "duration_ms": 3506,
+        "actual_model": "qwen3.5:4b-q4_K_M",
+        "error_type": null,
+        "message": "Model call file completed"
+      },
+      {
+        "ts": "2026-12-16T02:13:02.996+00:00",
+        "step": "commit",
+        "unit_id": "cs-c99ec2a14a0b53fccb249771",
+        "outcome": "ok",
+        "duration_ms": 1180,
+        "actual_model": "qwen3.5:4b-q4_K_M",
+        "error_type": null,
+        "message": "Model call commit completed"
+      },
+      {
+        "ts": "2026-12-16T02:13:05.101+00:00",
+        "step": "group",
+        "unit_id": "cs-c99ec2a14a0b53fccb249771",
+        "outcome": "ok",
+        "duration_ms": 2104,
+        "actual_model": "qwen3.5:4b-q4_K_M",
+        "error_type": null,
+        "message": "Model call group completed"
+      }
+    ]
+  },
+  "ollama_ps_after_unload": "NAME    ID    SIZE    PROCESSOR    CONTEXT    RUNNER    UNTIL"
+}

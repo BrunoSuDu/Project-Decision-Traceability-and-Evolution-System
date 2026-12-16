@@ -1,0 +1,206 @@
+{
+  "status": "B proposal; A/C review pending",
+  "synthetic": true,
+  "vectors": [
+    {
+      "name": "baseline",
+      "change_set": {
+        "id": "demo-change-set-01",
+        "repo_id": "sample-project",
+        "branch": "main",
+        "commits": [
+          {
+            "revision": "1111111111111111111111111111111111111111",
+            "source_time": "2026-09-18T09:20:00+00:00"
+          }
+        ],
+        "explicit_references": [],
+        "evidence_ids": [
+          "demo-evidence-01"
+        ],
+        "input_digest": "a66580d756be979b306429de94b3f01a8b4382b61512a86224720b421f39bebb",
+        "synthetic": true
+      },
+      "evidence": [
+        {
+          "id": "demo-evidence-01",
+          "repo_id": "sample-project",
+          "branch": "main",
+          "kind": "diff",
+          "revision": "1111111111111111111111111111111111111111",
+          "locator": {
+            "path": "pipeline/import.py"
+          },
+          "content": "- result = import_repository(source)\n- return result\n+ task = queue_import(source)\n+ return {\"task_id\": task.id}\n",
+          "availability": "available",
+          "limitation": null,
+          "source_time": "2026-09-18T09:20:00+00:00",
+          "synthetic": true
+        }
+      ],
+      "configuration": {
+        "provider": "synthetic_fixture",
+        "requested_model": "not-used",
+        "actual_model": null,
+        "prompt_version": "synthetic-v1",
+        "analyser_version": "demo-v1"
+      },
+      "expected": {
+        "key_algorithm": "b-canonical-json-v1",
+        "input_digest": "0dfbefd31290dd3dbd6cd1509b327e2524a10826f42162735f58d1ce77125cf2",
+        "config_digest": "b7fb9fd18cb75a3a61a23567c6750d1eb301d3b1fe20d5c43ad6b458a54eca59",
+        "analysis_key": "6ad8ed29bc29ac179a7ee92d2d1f4f2053e3ef466e5550517cf2be4a78ffb3a6"
+      }
+    },
+    {
+      "name": "actual-model-audit-only",
+      "change_set": {
+        "id": "demo-change-set-01",
+        "repo_id": "sample-project",
+        "branch": "main",
+        "commits": [
+          {
+            "revision": "1111111111111111111111111111111111111111",
+            "source_time": "2026-09-18T09:20:00+00:00"
+          }
+        ],
+        "explicit_references": [],
+        "evidence_ids": [
+          "demo-evidence-01"
+        ],
+        "input_digest": "a66580d756be979b306429de94b3f01a8b4382b61512a86224720b421f39bebb",
+        "synthetic": true
+      },
+      "evidence": [
+        {
+          "id": "demo-evidence-01",
+          "repo_id": "sample-project",
+          "branch": "main",
+          "kind": "diff",
+          "revision": "1111111111111111111111111111111111111111",
+          "locator": {
+            "path": "pipeline/import.py"
+          },
+          "content": "- result = import_repository(source)\n- return result\n+ task = queue_import(source)\n+ return {\"task_id\": task.id}\n",
+          "availability": "available",
+          "limitation": null,
+          "source_time": "2026-09-18T09:20:00+00:00",
+          "synthetic": true
+        }
+      ],
+      "configuration": {
+        "provider": "synthetic_fixture",
+        "requested_model": "not-used",
+        "actual_model": "synthetic-runtime-alias",
+        "prompt_version": "synthetic-v1",
+        "analyser_version": "demo-v1"
+      },
+      "expected": {
+        "key_algorithm": "b-canonical-json-v1",
+        "input_digest": "0dfbefd31290dd3dbd6cd1509b327e2524a10826f42162735f58d1ce77125cf2",
+        "config_digest": "b7fb9fd18cb75a3a61a23567c6750d1eb301d3b1fe20d5c43ad6b458a54eca59",
+        "analysis_key": "6ad8ed29bc29ac179a7ee92d2d1f4f2053e3ef466e5550517cf2be4a78ffb3a6"
+      }
+    },
+    {
+      "name": "changed-prompt",
+      "change_set": {
+        "id": "demo-change-set-01",
+        "repo_id": "sample-project",
+        "branch": "main",
+        "commits": [
+          {
+            "revision": "1111111111111111111111111111111111111111",
+            "source_time": "2026-09-18T09:20:00+00:00"
+          }
+        ],
+        "explicit_references": [],
+        "evidence_ids": [
+          "demo-evidence-01"
+        ],
+        "input_digest": "a66580d756be979b306429de94b3f01a8b4382b61512a86224720b421f39bebb",
+        "synthetic": true
+      },
+      "evidence": [
+        {
+          "id": "demo-evidence-01",
+          "repo_id": "sample-project",
+          "branch": "main",
+          "kind": "diff",
+          "revision": "1111111111111111111111111111111111111111",
+          "locator": {
+            "path": "pipeline/import.py"
+          },
+          "content": "- result = import_repository(source)\n- return result\n+ task = queue_import(source)\n+ return {\"task_id\": task.id}\n",
+          "availability": "available",
+          "limitation": null,
+          "source_time": "2026-09-18T09:20:00+00:00",
+          "synthetic": true
+        }
+      ],
+      "configuration": {
+        "provider": "synthetic_fixture",
+        "requested_model": "not-used",
+        "actual_model": null,
+        "prompt_version": "synthetic-v2",
+        "analyser_version": "demo-v1"
+      },
+      "expected": {
+        "key_algorithm": "b-canonical-json-v1",
+        "input_digest": "0dfbefd31290dd3dbd6cd1509b327e2524a10826f42162735f58d1ce77125cf2",
+        "config_digest": "6e1e79416ba8c30c44373a27b7711803364b1bc24894641844c3d1bd77ba2f3c",
+        "analysis_key": "72d564d9cda2e9d458941deca7d95050ab73e7d81bc646e42120df70b28f35a2"
+      }
+    },
+    {
+      "name": "changed-source",
+      "change_set": {
+        "id": "demo-change-set-01",
+        "repo_id": "sample-project",
+        "branch": "main",
+        "commits": [
+          {
+            "revision": "1111111111111111111111111111111111111111",
+            "source_time": "2026-09-18T09:20:00+00:00"
+          }
+        ],
+        "explicit_references": [],
+        "evidence_ids": [
+          "demo-evidence-01"
+        ],
+        "input_digest": "a66580d756be979b306429de94b3f01a8b4382b61512a86224720b421f39bebb",
+        "synthetic": true
+      },
+      "evidence": [
+        {
+          "id": "demo-evidence-01",
+          "repo_id": "sample-project",
+          "branch": "main",
+          "kind": "diff",
+          "revision": "1111111111111111111111111111111111111111",
+          "locator": {
+            "path": "pipeline/import.py"
+          },
+          "content": "- result = import_repository(source)\n- return result\n+ task = queue_import(source)\n+ return {\"task_id\": task.id}\n\nSynthetic amended source.",
+          "availability": "available",
+          "limitation": null,
+          "source_time": "2026-09-18T09:20:00+00:00",
+          "synthetic": true
+        }
+      ],
+      "configuration": {
+        "provider": "synthetic_fixture",
+        "requested_model": "not-used",
+        "actual_model": null,
+        "prompt_version": "synthetic-v1",
+        "analyser_version": "demo-v1"
+      },
+      "expected": {
+        "key_algorithm": "b-canonical-json-v1",
+        "input_digest": "5ced1c2e1b650c32ded69df5f82fd21a3d8dd45b2463818c9cae7aeeea4e839e",
+        "config_digest": "b7fb9fd18cb75a3a61a23567c6750d1eb301d3b1fe20d5c43ad6b458a54eca59",
+        "analysis_key": "92d0c60972302184c966d190fdac6b25d028dbdf8193b8069d71c129a67c2d43"
+      }
+    }
+  ]
+}

@@ -1,0 +1,193 @@
+# C's serial worker (R-07, R-08; ADR-0003). Exactly one replica: tasks are fenced, but the design
+# is one worker processing units in order. Recreate avoids two workers overlapping during an update.
+#
+# Source (Kubernetes mode, ADR-0004): no host folder is mounted. An init container clones the
+# configured branch into a pod-local volume; a sidecar fetches it every SOURCE_FETCH_SECONDS so the
+# worker's polling (FR-08) sees new commits. The worker mounts that copy read-only (C-02), and only
+# the two sync containers receive the optional Git token.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: worker
+  labels:
+    app.kubernetes.io/name: worker
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: worker
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: worker
+    spec:
+      terminationGracePeriodSeconds: 60   # SIGTERM: finish the current unit; otherwise recovery marks it Failed
+      automountServiceAccountToken: false # the application never calls the Kubernetes API
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        - name: wait-for-db
+          image: iacd-runtime:k8s
+          imagePullPolicy: IfNotPresent
+          command: ["python", "/opt/scripts/wait-for-db.py"]
+          env:
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: iacd-secrets
+                  key: POSTGRES_PASSWORD
+            - name: DATABASE_URL
+              value: postgresql+psycopg://decision_review:$(POSTGRES_PASSWORD)@db:5432/decision_review
+          resources:
+            requests:
+              cpu: 10m
+              memory: 64Mi
+            limits:
+              memory: 128Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: scripts
+              mountPath: /opt/scripts
+              readOnly: true
+        - name: source-clone
+          image: iacd-runtime:k8s
+          imagePullPolicy: IfNotPresent
+          command: ["sh", "/opt/scripts/source-sync.sh", "clone"]
+          envFrom:
+            - configMapRef:
+                name: iacd-config
+          env:
+            - name: SOURCE_REPO_PATH
+              value: /source/repo.git
+            - name: SOURCE_GIT_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: iacd-secrets
+                  key: SOURCE_GIT_TOKEN
+                  optional: true
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              memory: 256Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: source
+              mountPath: /source
+            - name: scripts
+              mountPath: /opt/scripts
+              readOnly: true
+            - name: tmp-sync
+              mountPath: /tmp
+      containers:
+        - name: worker
+          image: iacd-runtime:k8s
+          imagePullPolicy: IfNotPresent
+          args: ["worker"]
+          envFrom:
+            - configMapRef:
+                name: iacd-config
+          env:
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: iacd-secrets
+                  key: POSTGRES_PASSWORD
+            - name: DATABASE_URL
+              value: postgresql+psycopg://decision_review:$(POSTGRES_PASSWORD)@db:5432/decision_review
+            - name: SOURCE_REPO_PATH
+              value: /source/repo.git
+            - name: WORKER_ID
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name   # the pod name, recorded on each task attempt
+            - name: WORKER_HEARTBEAT_PATH
+              value: /tmp/worker-heartbeat
+          livenessProbe:          # heartbeat: before each unit, and during a model call up to its budget (A-OF-13)
+            exec:
+              command: ["python", "-m", "task_runtime", "healthcheck", "--max-age", "120"]
+            initialDelaySeconds: 30
+            periodSeconds: 30
+            timeoutSeconds: 10
+            failureThreshold: 3
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              memory: 1Gi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: source
+              mountPath: /source
+              readOnly: true        # C-02: the worker never writes to the source
+            - name: tmp
+              mountPath: /tmp
+        - name: source-fetch
+          image: iacd-runtime:k8s
+          imagePullPolicy: IfNotPresent
+          command: ["sh", "/opt/scripts/source-sync.sh", "fetch"]
+          envFrom:
+            - configMapRef:
+                name: iacd-config
+          env:
+            - name: SOURCE_REPO_PATH
+              value: /source/repo.git
+            - name: SOURCE_GIT_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: iacd-secrets
+                  key: SOURCE_GIT_TOKEN
+                  optional: true
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 128Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: source
+              mountPath: /source
+            - name: scripts
+              mountPath: /opt/scripts
+              readOnly: true
+            - name: tmp-sync
+              mountPath: /tmp
+      volumes:
+        - name: source
+          emptyDir:          # re-cloned when the pod is recreated; task state lives in PostgreSQL
+            sizeLimit: 512Mi
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi
+        - name: tmp-sync
+          emptyDir:
+            sizeLimit: 64Mi
+        - name: scripts
+          configMap:
+            name: runtime-scripts

@@ -1,0 +1,107 @@
+{
+  "format": "a-ground-truth",
+  "format_version": "0.1",
+  "repo_id": "git-CI-tutorial-LAIA",
+  "branch": "main",
+  "head_revision": "0c2d00869f78d4291e921abaa418f81433635527",
+  "written_by": null,
+  "written_at": null,
+  "instructions": [
+    "Fill in written_by and written_at, then add one entry to decisions for each project decision you see in the history.",
+    "commits: the revisions that belong to the decision, as short SHAs (at least 7 characters) or full SHAs from commit_reference.",
+    "reason: \"documented\" only if the history itself states why (then copy the words into reason_quote); otherwise \"unknown\".",
+    "Entries with \"example\": true are ignored by the scorer. Delete the example when you no longer need it.",
+    "commit_reference is a copy of the branch history for convenience; the scorer does not read it."
+  ],
+  "decisions": [
+    {
+      "id": "EXAMPLE-01",
+      "example": true,
+      "title": "Store results in SQLite instead of CSV files",
+      "commits": [
+        "aaaaaaa",
+        "bbbbbbb"
+      ],
+      "reason": "documented",
+      "reason_quote": "switch to sqlite so concurrent writes stop corrupting the csv",
+      "notes": "Fictional example to show the format; these commits do not exist."
+    }
+  ],
+  "commit_reference": [
+    {
+      "number": 1,
+      "revision": "8de7ecd79d551d82e6e379d8fbe2d0aa655eb738",
+      "subject": "initial commit for CI"
+    },
+    {
+      "number": 2,
+      "revision": "d89c7c5950d8a9de5ed9435b1e4b40cf93c880cc",
+      "subject": "workflow"
+    },
+    {
+      "number": 3,
+      "revision": "1d19d739b23516ec312526b24b9ead156e09f31e",
+      "subject": "correcting misspelled uses"
+    },
+    {
+      "number": 4,
+      "revision": "e5308f24489dbd99617aedcc2ae383a294d71c96",
+      "subject": "correcting misspelled actions"
+    },
+    {
+      "number": 5,
+      "revision": "8af522858074c289abad337304478a36de0fc145",
+      "subject": "adding the actual model"
+    },
+    {
+      "number": 6,
+      "revision": "e098b1712cdda25615e5d5714f9d93c91a54fbc7",
+      "subject": "corrected mistake"
+    },
+    {
+      "number": 7,
+      "revision": "d331ca64cd9e94e0b3b6ed9d0e0fc3e90c54725c",
+      "subject": "adding the app/data for the model to be saved there"
+    },
+    {
+      "number": 8,
+      "revision": "80c2f59744ffdb441c06295612e8032432708e03",
+      "subject": "this should fix the permission problem"
+    },
+    {
+      "number": 9,
+      "revision": "fca80d627155f55ceef07019d21db86d865116ab",
+      "subject": "adjsuted the path for the model in the whole .yml file"
+    },
+    {
+      "number": 10,
+      "revision": "484ea9f93fb25df5399dc8a9eb54fe4546aeaf10",
+      "subject": "fixing the error of misspelling and missing libraries"
+    },
+    {
+      "number": 11,
+      "revision": "666eab4b46eb88db26bef0aa7b91cff2ce35baf6",
+      "subject": "renamed test_client to client"
+    },
+    {
+      "number": 12,
+      "revision": "2d19d541589875d45d71f094d49abe631ebe48e9",
+      "subject": "path conflict corrected"
+    },
+    {
+      "number": 13,
+      "revision": "888471429ad4a55bc3f9babe793ddb75f9736da3",
+      "subject": "removed '/' from the beginning of the path of the model"
+    },
+    {
+      "number": 14,
+      "revision": "415d4b37e72407ea30a807373c4f6f61f36a9d19",
+      "subject": "features was missing the 's'"
+    },
+    {
+      "number": 15,
+      "revision": "0c2d00869f78d4291e921abaa418f81433635527",
+      "subject": "changing the tag to lowecase of build and push docker image"
+    }
+  ]
+}

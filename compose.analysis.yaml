@@ -1,0 +1,106 @@
+# Part A: evidence acquisition and AI analysis. See docs/runbooks/A_ANALYSIS_DOCKER.md.
+# Start exactly one Ollama profile (nvidia, amd or cpu); every variant answers as "ollama"
+# and stores models in the same named volume, so a model downloads only once.
+name: iacd-analysis
+
+x-ollama: &ollama
+  volumes:
+    - ollama_models:/root/.ollama
+  environment:
+    OLLAMA_MAX_LOADED_MODELS: "1"
+    OLLAMA_NUM_PARALLEL: "1"
+    OLLAMA_KEEP_ALIVE: 10m
+  healthcheck:
+    test: ["CMD", "ollama", "list"]
+    interval: 5s
+    timeout: 5s
+    retries: 24
+  networks:
+    default:
+      aliases: [ollama]
+  # No host port: a native Ollama may already use 11434, and only the analyzer needs access.
+
+x-analyzer: &analyzer
+  build: ./pipeline
+  image: iacd-analyzer:local
+  # Linux: set HOST_UID/HOST_GID to your own ids so output files stay yours.
+  user: "${HOST_UID:-10001}:${HOST_GID:-10001}"
+
+services:
+  ollama-nvidia:
+    <<: *ollama
+    image: ollama/ollama:0.40.3
+    profiles: [nvidia]
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+
+  # Provided but unverified: no AMD GPU was available for testing.
+  ollama-amd:
+    <<: *ollama
+    image: ollama/ollama:0.40.3-rocm
+    profiles: [amd]
+    devices:
+      - /dev/kfd
+      - /dev/dri
+
+  ollama-cpu:
+    <<: *ollama
+    image: ollama/ollama:0.40.3
+    profiles: [cpu]
+
+  analyzer:
+    <<: *analyzer
+    profiles: [tools]
+    environment:
+      ANALYZER_OLLAMA_URL: http://ollama:11434
+      ANALYZER_MODEL: ${ANALYZER_MODEL:-qwen3.5:4b-q4_K_M}
+      ANALYZER_NUM_CTX: ${ANALYZER_NUM_CTX:-8192}
+      ANALYZER_TIMEOUT: ${ANALYZER_TIMEOUT:-300}
+      SOURCE_REPO_ID: ${SOURCE_REPO_ID:-git-CI-tutorial-LAIA}
+      SOURCE_BRANCH: ${SOURCE_BRANCH:-main}
+      # The demonstration snapshot; set it empty to analyse whatever the branch points to.
+      SOURCE_EXPECTED_HEAD: ${SOURCE_EXPECTED_HEAD-0c2d00869f78d4291e921abaa418f81433635527}
+      SOURCE_GITHUB_REPO: ${SOURCE_GITHUB_REPO:-}
+    volumes:
+      - type: bind
+        source: ${SOURCE_REPO:-./git-CI-tutorial-LAIA}
+        target: /repo
+        read_only: true
+      - type: bind
+        source: ${OUTPUT_DIR:-./.local/analysis}
+        target: /data
+    depends_on:
+      ollama-nvidia: {condition: service_healthy, required: false}
+      ollama-amd: {condition: service_healthy, required: false}
+      ollama-cpu: {condition: service_healthy, required: false}
+
+  # Explicit A/extractor suite: B's tests need the full development dependencies.
+  # These tests use only the standard library and scripted providers: no GPU or Ollama.
+  tests:
+    <<: *analyzer
+    profiles: [test]
+    entrypoint:
+      - python
+      - -B
+      - -m
+      - unittest
+      - -v
+      - tests.test_extract_commits
+      - tests.test_build_units
+      - tests.test_analyze_units
+      - tests.test_score_analysis
+      - tests.test_answer_questions
+    command: []
+    volumes:
+      - type: bind
+        source: ./tests
+        target: /app/tests
+        read_only: true
+
+volumes:
+  ollama_models:

@@ -1,0 +1,92 @@
+{
+ "measurement": "nfr02",
+ "started_at": "2026-12-16T02:37:23+00:00",
+ "finished_at": "2026-12-16T02:38:23+00:00",
+ "criterion": "unique record counts and approved edits are preserved",
+ "before": {
+  "counts": {
+   "evidence": 8,
+   "change_sets": 4,
+   "analysis_runs": 4,
+   "candidates": 4,
+   "candidate_citations": 4,
+   "reviews": 1
+  },
+  "all_candidates_md5": "1f330eb2ee58846978c4b77a40d4ac68",
+  "approved_md5": "fb52fd3f5a36e1ea0e74279f521774a2"
+ },
+ "after": {
+  "counts": {
+   "evidence": 8,
+   "change_sets": 4,
+   "analysis_runs": 4,
+   "candidates": 4,
+   "candidate_citations": 4,
+   "reviews": 1
+  },
+  "all_candidates_md5": "1f330eb2ee58846978c4b77a40d4ac68",
+  "approved_md5": "fb52fd3f5a36e1ea0e74279f521774a2"
+ },
+ "approved_edits_at_start": 1,
+ "duplicates": {
+  "runs_sharing_an_analysis_key": 0,
+  "change_sets_analysed_twice": 0,
+  "repeated_candidates": 0
+ },
+ "repeats": [
+  {
+   "repeat": 1,
+   "state": "Completed",
+   "units": 4,
+   "units_reused": 4,
+   "seconds": 2.08,
+   "records_unchanged": true
+  },
+  {
+   "repeat": 2,
+   "state": "Completed",
+   "units": 4,
+   "units_reused": 4,
+   "seconds": 2.08,
+   "records_unchanged": true
+  },
+  {
+   "repeat": 3,
+   "state": "Completed",
+   "units": 4,
+   "units_reused": 4,
+   "seconds": 4.38,
+   "records_unchanged": true
+  },
+  {
+   "repeat": 4,
+   "state": "Completed",
+   "units": 4,
+   "units_reused": 4,
+   "seconds": 2.08,
+   "records_unchanged": true
+  },
+  {
+   "repeat": 5,
+   "state": "Completed",
+   "units": 4,
+   "units_reused": 4,
+   "seconds": 2.01,
+   "records_unchanged": true
+  }
+ ],
+ "summary": {
+  "repeats": 5,
+  "completed": 5,
+  "approved_edits_at_start": 1,
+  "units_checked": 20,
+  "units_reused": 20,
+  "repeats_with_any_change": 0,
+  "seconds": {
+   "n": 5,
+   "min": 2.01,
+   "median": 2.08,
+   "max": 4.38
+  }
+ }
+}

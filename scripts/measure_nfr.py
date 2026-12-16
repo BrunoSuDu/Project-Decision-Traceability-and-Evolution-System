@@ -25,7 +25,8 @@ import urllib.request
 from datetime import datetime, timezone
 from uuid import uuid4
 
-API = "http://localhost:8000/api/v1/"
+DEFAULT_API = "http://localhost:8000/api/v1/"
+API = DEFAULT_API
 INTERRUPTED = "Interrupted"
 
 
@@ -192,8 +193,10 @@ def nfr03(args):
 
 
 def main():
+    global API
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("measurement", choices=("nfr02", "nfr03"))
+    parser.add_argument("--api", default=DEFAULT_API, help=f"Base API URL (default: {DEFAULT_API})")
     parser.add_argument("--out", required=True)
     parser.add_argument("--repeats", type=int, default=20)
     parser.add_argument("--trials", type=int, default=20)
@@ -204,6 +207,7 @@ def main():
                         help="nfr03: count the delay from the task start or from its frozen plan")
     parser.add_argument("--seed", type=int, default=20261215)
     args = parser.parse_args()
+    API = args.api.rstrip("/") + "/"
     if args.measurement == "nfr03" and not args.source:
         parser.error("nfr03 needs --source")
     started = datetime.now(timezone.utc).isoformat(timespec="seconds")

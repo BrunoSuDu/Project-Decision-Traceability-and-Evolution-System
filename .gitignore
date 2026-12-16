@@ -1,4 +1,6 @@
 git-CI-tutorial-LAIA/
+# Created from samples/parcel-tracker.bundle (README, quick start)
+sample-repo/
 data/
 __pycache__/
 *.pyc

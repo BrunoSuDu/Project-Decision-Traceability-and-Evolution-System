@@ -1,3 +1,4 @@
+*.bundle binary
 # Files that run or are parsed inside Linux containers keep LF endings on every checkout.
 *.sh text eol=lf
 k8s/** text eol=lf

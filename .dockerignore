@@ -4,6 +4,8 @@
 .env
 .env.*
 data
+samples
+sample-repo
 __pycache__
 *.pyc
 tests

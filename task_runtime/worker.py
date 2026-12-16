@@ -59,8 +59,10 @@ class WatchedProvider:
     until `budget` seconds have passed; everything else is delegated unchanged.
     """
 
-    def __init__(self, provider, budget):
+    def __init__(self, provider, budget, max_timeout_retries=1, is_stopping=None):
         self._provider, self.budget = provider, budget
+        self.max_timeout_retries = max_timeout_retries
+        self._is_stopping = is_stopping
         self._state_lock = threading.Lock()
         self._deadline = 0.0
         self._call_context = None
@@ -86,36 +88,45 @@ class WatchedProvider:
     def generate(self, *args, **kwargs):
         step = args[0] if args else kwargs.get("step")
         requested_model = self._requested_model()
-        started = time.monotonic()
-        with log_context(step=step):
-            snapshot = {k: v for k, v in current_log_context().items() if k in HEARTBEAT_CONTEXT_FIELDS}
-            with self._state_lock:
-                self.last_step = step
-                self.last_error_type = None
-                self._deadline = started + self.budget
-                self._call_context = snapshot
-            try:
-                result = self._provider.generate(*args, **kwargs)
-            except Exception as exc:
+        for attempt in range(self.max_timeout_retries + 1):
+            started = time.monotonic()
+            with log_context(step=step):
+                snapshot = {k: v for k, v in current_log_context().items() if k in HEARTBEAT_CONTEXT_FIELDS}
+                with self._state_lock:
+                    self.last_step = step
+                    self.last_error_type = None
+                    self._deadline = started + self.budget
+                    self._call_context = snapshot
+                try:
+                    result = self._provider.generate(*args, **kwargs)
+                except Exception as exc:
+                    duration_ms = _elapsed_ms(started)
+                    error_type = type(exc).__name__
+                    with self._state_lock:
+                        self.last_error_type = error_type
+                    retrying = (
+                        isinstance(exc, bridge.ProviderTimeout)
+                        and attempt < self.max_timeout_retries
+                        and not (self._is_stopping and self._is_stopping())
+                    )
+                    log.warning("Model call %s failed (%s)%s", step or "unknown", error_type,
+                                "; retrying once" if retrying else "",
+                                extra={"event": "model_call", "duration_ms": duration_ms,
+                                       "outcome": error_type, "requested_model": requested_model,
+                                       "error_type": error_type})
+                    if retrying:
+                        continue
+                    raise
+                finally:
+                    with self._state_lock:
+                        self._deadline = 0.0
+                        self._call_context = None
                 duration_ms = _elapsed_ms(started)
-                error_type = type(exc).__name__
-                with self._state_lock:
-                    self.last_error_type = error_type
-                log.warning("Model call %s failed (%s)", step or "unknown", error_type,
-                            extra={"event": "model_call", "duration_ms": duration_ms,
-                                   "outcome": error_type, "requested_model": requested_model,
-                                   "error_type": error_type})
-                raise
-            finally:
-                with self._state_lock:
-                    self._deadline = 0.0
-                    self._call_context = None
-            duration_ms = _elapsed_ms(started)
-            actual_model = result[1] if isinstance(result, tuple) and len(result) >= 2 else None
-            log.info("Model call %s completed", step or "unknown",
-                     extra={"event": "model_call", "duration_ms": duration_ms, "outcome": "ok",
-                            "requested_model": requested_model, "actual_model": actual_model})
-            return result
+                actual_model = result[1] if isinstance(result, tuple) and len(result) >= 2 else None
+                log.info("Model call %s completed", step or "unknown",
+                         extra={"event": "model_call", "duration_ms": duration_ms, "outcome": "ok",
+                                "requested_model": requested_model, "actual_model": actual_model})
+                return result
 
     def in_call(self):
         with self._state_lock:
@@ -152,20 +163,37 @@ class Worker:
         self.engine, self.config = engine, config
         self.sessions = sessions(engine)
         self.store = Store(engine)
-        self.provider = WatchedProvider(provider or bridge.make_provider(config),
-                                        max(config.timeout, config.scripted_delay) + CALL_MARGIN)
         self.stopping = False
+        self.provider = WatchedProvider(
+            provider or bridge.make_provider(config),
+            max(config.timeout, config.scripted_delay) + CALL_MARGIN,
+            max_timeout_retries=1,
+            is_stopping=lambda: self.stopping,
+        )
         self._last_poll = None
         self._heartbeat_lock = threading.Lock()
 
     # ---- startup recovery (C-04) -------------------------------------------------------
     def recover(self):
-        with log_context(worker_id=self.config.worker_id, config_reference=self.config.config_reference,
-                         stage="recover"):
+        """Mark Running tasks of every configuration Failed so they wait for manual retry.
+
+        Assumes one serial worker per database (ADR-0003; Kubernetes enforces replicas=1
+        with Recreate), so any Running task at startup belongs to a stopped worker, even
+        if SOURCE_CONFIG_ID changed before restart (OF-26). If a second worker were ever
+        started by mistake, the incremented fence still rejects stale writes from the
+        earlier attempt, so the worst outcome is a Failed task rather than corrupt data.
+        Queued tasks of other configurations are left untouched.
+        """
+        with log_context(worker_id=self.config.worker_id, stage="recover"):
             stamp = now()
+            grouped = {}
+            ids = []
             with self.sessions.begin() as session:
-                stuck = session.scalars(select(Task).where(Task.config_reference == self.config.config_reference,
-                                                           Task.state == "Running")).all()
+                stuck = session.scalars(
+                    select(Task).where(Task.state == "Running")
+                    .order_by(Task.config_reference, Task.queued_at, Task.id)
+                    .with_for_update()
+                ).all()
                 for task in stuck:
                     session.execute(update(TaskAttempt).where(TaskAttempt.task_id == task.id,
                                                               TaskAttempt.state == "Running")
@@ -173,12 +201,14 @@ class Worker:
                     task.state, task.version, task.finished_at, task.error = "Failed", task.version + 1, stamp, INTERRUPTED
                     # The fence is bumped too, so a late write from the dead attempt is refused.
                     task.fence += 1
-                ids = [t.id for t in stuck]
-            if ids:
-                extra = {"event": "tasks_recovered", "recovered_count": len(ids)}
-                if len(ids) == 1:
-                    extra["task_id"] = ids[0]
-                log.warning("Recovered %d interrupted task(s) as Failed: %s", len(ids), ids, extra=extra)
+                    grouped.setdefault(task.config_reference, []).append(task.id)
+                    ids.append(task.id)
+            for ref, ref_ids in grouped.items():
+                with log_context(config_reference=ref):
+                    extra = {"event": "tasks_recovered", "config_reference": ref, "recovered_count": len(ref_ids)}
+                    if len(ref_ids) == 1:
+                        extra["task_id"] = ref_ids[0]
+                    log.warning("Recovered %d interrupted task(s) as Failed: %s", len(ref_ids), ref_ids, extra=extra)
             return ids
 
     # ---- detection (C-05) --------------------------------------------------------------
@@ -279,18 +309,65 @@ class Worker:
             raise StaleAttempt(task_id)
         return task
 
+    def _reusable_plan(self, session, exclude_task_id):
+        """Find the most recent frozen plan whose commit evidence can be reused."""
+        expected_settings = bridge.current_extraction_settings(self.config)
+        candidates = session.execute(
+            select(Task.id, Task.configuration)
+            .where(
+                Task.repo_id == self.config.repo_id,
+                Task.branch == self.config.branch,
+                Task.synthetic.is_(self.config.synthetic),
+                Task.target_revision.is_not(None),
+                Task.id != exclude_task_id,
+            )
+            .order_by(Task.queued_at.desc(), Task.id.desc())
+        ).all()
+        for prev_id, prev_config in candidates:
+            if (isinstance(prev_config, dict)
+                    and "max_diff_lines" in prev_config
+                    and prev_config["max_diff_lines"] != self.config.max_diff_lines):
+                continue
+            plan = session.scalar(select(Task.plan).where(Task.id == prev_id))
+            if not isinstance(plan, dict):
+                log.warning("Previous frozen plan from %s is unreadable; reading full history", prev_id,
+                            extra={"event": "plan_reuse_skipped"})
+                return None
+            if "reuse_version" not in plan:
+                if plan.get("format") != "a-analysis-units":
+                    log.warning("Previous frozen plan from %s is malformed; reading full history", prev_id,
+                                extra={"event": "plan_reuse_skipped"})
+                    return None
+                continue  # pre-reuse plan: read full history once and write reuse_version
+            if plan.get("reuse_version") != bridge.PLAN_REUSE_VERSION:
+                continue
+            if plan.get("extraction_settings") != expected_settings:
+                continue
+            if (plan.get("repo_id") != self.config.repo_id
+                    or plan.get("branch") != self.config.branch
+                    or plan.get("synthetic") is not self.config.synthetic
+                    or not isinstance(plan.get("evidence"), list)):
+                log.warning("Previous frozen plan from %s is inconsistent; reading full history", prev_id,
+                            extra={"event": "plan_reuse_skipped"})
+                return None
+            return plan
+        return None
+
     def _freeze_plan(self, task_id, fence):
         with self.sessions() as session:
             task = session.get(Task, task_id)
             if task.plan is not None:
                 return task.plan  # retry: reuse the frozen manifest, never re-read a moved branch
+            previous_plan = self._reusable_plan(session, task_id)
         started = time.monotonic()
         head = bridge.read_head(self.config)
         if self.config.expected_head and not head.startswith(self.config.expected_head):
             raise UnitFailed(f"Branch '{self.config.branch}' is at {head[:12]}, not the pinned "
                              f"SOURCE_EXPECTED_HEAD {self.config.expected_head[:12]}.",
                              code="expected_head_mismatch")
-        plan = bridge.build_plan(self.config, head)
+        stats = {}
+        plan = bridge.build_plan(self.config, head, previous_plan=previous_plan,
+                                 on_progress=self.heartbeat, stats=stats)
         rows = []
         for position, unit in enumerate(plan["units"]):
             keys = bridge.unit_keys(self.provider, plan, unit)
@@ -318,8 +395,13 @@ class Worker:
             log.warning("Selected document %s was not imported (%s)", item["path"], item["reason"],
                         extra={"event": "document_not_imported", "document_path": item["path"],
                                "reason": item["reason"]})
-        log.info("Froze %s: %d unit(s) at %s", task_id, len(rows), head[:12],
+        log.info("Froze %s: %d unit(s) at %s (%d commit(s): %d read, %d reused)",
+                 task_id, len(rows), head[:12],
+                 stats.get("commits", 0), stats.get("commits_read", 0), stats.get("commits_reused", 0),
                  extra={"event": "plan_frozen", "units": len(rows), "target_revision": head,
+                        "commits": stats.get("commits", 0),
+                        "commits_read": stats.get("commits_read", 0),
+                        "commits_reused": stats.get("commits_reused", 0),
                         "duration_ms": _elapsed_ms(started)})
         return plan
 

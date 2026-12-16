@@ -90,7 +90,8 @@ class RuntimeConfig:
     provider: str = "scripted"
     model: str = "qwen3.5:4b-q4_K_M"
     ollama_url: str = "http://ollama:11434"
-    timeout: int = 300
+    timeout: int = 120
+    keep_alive: str = "30m"
     num_ctx: int = 8192
     scripted_delay: float = 0.0
     worker_id: str = "worker-1"
@@ -107,6 +108,8 @@ class RuntimeConfig:
             raise RuntimeError(f"ANALYZER_PROVIDER must be one of {sorted(PROVIDERS)}")
         if not self.heartbeat_interval > 0:
             raise RuntimeError("WORKER_HEARTBEAT_SECONDS must be positive")
+        if not isinstance(self.keep_alive, str) or not self.keep_alive.strip() or any(ch.isspace() for ch in self.keep_alive):
+            raise RuntimeError("ANALYZER_KEEP_ALIVE must be a non-empty duration without whitespace (for example 30m or 0)")
         object.__setattr__(self, "log_format", validate_log_format(self.log_format))
         object.__setattr__(self, "log_level", validate_log_level(self.log_level))
         object.__setattr__(self, "documents", validate_documents(self.documents))
@@ -131,7 +134,8 @@ class RuntimeConfig:
             provider=_env("ANALYZER_PROVIDER", "scripted"),
             model=_env("ANALYZER_MODEL", "qwen3.5:4b-q4_K_M"),
             ollama_url=_env("ANALYZER_OLLAMA_URL", "http://ollama:11434"),
-            timeout=_int("ANALYZER_TIMEOUT", 300, 1),
+            timeout=_int("ANALYZER_TIMEOUT", 120, 1),
+            keep_alive=_env("ANALYZER_KEEP_ALIVE", "30m"),
             num_ctx=_int("ANALYZER_NUM_CTX", 8192, 512),
             scripted_delay=float(_env("ANALYZER_SCRIPTED_DELAY", "0")),
             worker_id=_env("WORKER_ID", "worker-1"),
@@ -148,7 +152,12 @@ class RuntimeConfig:
         return self.provider == "scripted"
 
     def requested(self):
-        """Stable, non-secret settings that define what a task analyses (no URL, password or time)."""
+        """Stable, non-secret settings that define what a task analyses (no URL, password or time).
+
+        Operational guards (timeout, keep_alive, heartbeat_interval, log settings) stay outside
+        requested() and config_digest because they control execution reliability, never the
+        accepted output of a completed analysis.
+        """
         settings = {"repo_id": self.repo_id, "branch": self.branch, "github_repo": self.github_repo,
                     "max_diff_lines": self.max_diff_lines, "provider": self.provider,
                     "synthetic": self.synthetic}

@@ -22,7 +22,8 @@ def make_answerer(config):
         return None
     from .pipeline_bridge import PIPELINE  # noqa: F401  (puts pipeline/ on sys.path)
     from answer_questions import make_ollama_answerer
-    return make_ollama_answerer(config.model, config.ollama_url, config.timeout, config.num_ctx)
+    return make_ollama_answerer(config.model, config.ollama_url, config.timeout, config.num_ctx,
+                                keep_alive=config.keep_alive)
 
 
 def build_app(config=None):

@@ -1,16 +1,23 @@
 # ADR-0005: Standard-library task-linked structured diagnostic logs
 
+## Summary, 2026-12-15
+
+- **Decision:** each log line about a task contains the task ID. When a task fails, the log also shows the stage and the error.
+- **Why:** the team can find why a task failed without changing the code.
+- **Cost:** logs are lost when a container is removed. There is no central log storage (OF-31).
+- **Current state:** implemented in `develop` at 878a3a0; also used with Docker Compose and the real model on 15 December. Team acceptance is pending. The sections below are the original record, with outdated points corrected.
+
 ## Record and provenance
 
 - Record status: Proposed. Team acceptance pending.
-- Implementation: `task_runtime/logging_setup.py` (new), `task_runtime/config.py`, `task_runtime/worker.py`, `task_runtime/service.py`, `task_runtime/__main__.py`, `compose.poc.yaml`, `.env.example`, `k8s/config.env`, `tests/test_task_logs.py` (new) and `tests/test_c_runtime.py`. Working tree of branch `feat/task-diagnostic-logs` branched from `feat/k8s-deployment` (`4a16e4d`), uncommitted when recorded.
+- Implementation: `task_runtime/logging_setup.py` (new), `task_runtime/config.py`, `task_runtime/worker.py`, `task_runtime/service.py`, `task_runtime/__main__.py`, `compose.poc.yaml`, `.env.example`, `k8s/config.env`, `tests/test_task_logs.py` (new) and `tests/test_c_runtime.py`. Recorded on branch `feat/task-diagnostic-logs` before its commit; merged into `develop` on 2026-12-15 (PR #13).
 - Verification: Full unit-test suite (131 run, 127 passed, 4 PostgreSQL-only skipped, including 14 new logging tests) and local SC-09 demonstration with SQLite, a throwaway synthetic Git repository and an unreachable Ollama endpoint (`http://127.0.0.1:9`) in both `json` and `text` formats. Compose, Kubernetes and a real model were not run.
 - Recorded at: 2026-12-11T00:25+00:00, Europe/London.
 - Decision occurred at: 2026-12-11.
 - Proposed by: the requester (identity and team role unconfirmed in chat), with an AI assistant designing and implementing.
 - Accepted/rejected by and when: Pending.
 - Original sources: `docs/PL2_Engineering_Package_v2.1.xlsx` (Requirements, Responsibilities, Architecture and Tech Selection sheets); `task_runtime/worker.py`, `task_runtime/service.py`, `task_runtime/__main__.py`, `review_app/web.py`, `review_app/database.py` at `4a16e4d`.
-- Later additions: None.
+- Later additions: [ADR-0006](ADR-0006-runtime-monitoring.md) (2026-12-15) added Prometheus and Grafana, which this record had postponed.
 - Builds on: [ADR-0003](ADR-0003-c-task-execution.md) (database-backed tasks and one fenced serial worker) and [ADR-0004](ADR-0004-kubernetes-deployment.md) (Kubernetes deployment and bounded heartbeat).
 
 ## Context and traceability
@@ -28,7 +35,7 @@ Previously, `task_runtime/__main__.py` configured free-text `logging.basicConfig
 | Option | Benefits | Costs and risks | Evidence |
 | --- | --- | --- | --- |
 | **Standard-library structured logs (`text`/`json` switch) to process stderr (chosen)** | Zero new third-party dependencies; zero database schema changes (`RUNTIME_SCHEMA_VERSION` stays 1); works directly with `docker compose logs`, `kubectl logs` and local `grep`/JSON filters; answers SC-09 immediately | Logs disappear when a Pod or container is replaced (OF-31); no historical aggregation or time-series metrics (OF-32) | Local tests and SC-09 demo ([session](../memory/sessions/2026-12-11-task-diagnostic-logs.md)) |
-| Prometheus + Grafana metrics (**Not Now**) | Dashboards, queue depth, unit latency histograms and alerting | Does not answer per-task failure investigation (SC-09); adds `/metrics` endpoints and two extra services before any workload warrants them | Deferred (OF-32); revisit after the course observability lecture or when answering operational questions such as "is the worker keeping up?" |
+| Prometheus + Grafana metrics (**Not Now** on 2026-12-11; added on 2026-12-15, [ADR-0006](ADR-0006-runtime-monitoring.md)) | Dashboards, queue depth, unit latency histograms and alerting | Does not answer per-task failure investigation (SC-09); adds `/metrics` endpoints and two extra services before any workload warrants them | Deferred (OF-32); revisit after the course observability lecture or when answering operational questions such as "is the worker keeping up?" |
 | Central log storage — Loki / Elasticsearch (**Not Now**) | Retains logs across Pod/container replacements; central search across Web and worker | Extra storage and ingestion stack beyond the single-host PoC scope; `docker compose logs` and `kubectl logs --previous` already serve current investigation needs | Deferred (OF-31); revisit after the observability lecture or if retained post-mortem history across container replacements is needed |
 | OpenTelemetry distributed tracing (**Not Now**) | End-to-end span trees across services and async hops | SDK dependencies and a trace collector for a synchronous HTTP enqueue plus one serial worker; `request_id` on `task_queued`/`task_retry_requested` plus `task_id`/`attempt` already link Web and worker | Deferred; revisit after the observability lecture or if multi-service asynchronous fan-out is introduced |
 | Third-party structured logging library (`structlog` / `python-json-logger`) | Richer processor pipelines | New dependency to pin and audit for a small set of fields that Python's standard `logging` + `contextvars` + `json` handle cleanly | Not needed |
@@ -61,9 +68,9 @@ Previously, `task_runtime/__main__.py` configured free-text `logging.basicConfig
 
 - Operators can diagnose a failed task locally, in Compose or in Kubernetes by looking up its `task_id` and running one filter command, seeing the exact `stage`, `unit_id`, `unit_position`, `step`, UTC timestamp, `error_code`, `error_type` and (for unexpected failures) stack trace without changing application code.
 - Logs remain ephemeral: replacing a container or deleting a Pod discards its log history, and Kubernetes retains only the current and previous container instances (OF-31).
-- There are still no time-series metrics or dashboards (OF-32).
+- When this was recorded there were no time-series metrics or dashboards (OF-32). [ADR-0006](ADR-0006-runtime-monitoring.md) added them on 2026-12-15.
 - Standalone `review_app` and any non-`task_runtime` caller remain exposed to SQL parameter values in `StatementError` tracebacks until member B applies `hide_parameters=True` in `review_app/database.py:107` (OF-33).
-- Revisit the deferred "Not Now" options (Prometheus/Grafana, Loki/central log store, OpenTelemetry) after the course's observability lecture or when a concrete operational question requires retained log history, throughput/latency trends or cross-service tracing.
+- Revisit the remaining "Not Now" options (Loki/central log store, OpenTelemetry) after the course's observability lecture or when a concrete operational question requires retained log history, throughput/latency trends or cross-service tracing.
 
 ## Validation
 
@@ -71,4 +78,4 @@ Previously, `task_runtime/__main__.py` configured free-text `logging.basicConfig
 - Verified locally (Windows 11, Python 3.10.11, SQLite, throwaway synthetic Git repositories):
   - Full suite: `131` tests run, `127` passed, `4` PostgreSQL-only skipped (up from `117` baseline; `14` new tests in `tests/test_task_logs.py` covering config validation, JSON/text schema, `commit`-step `ProviderUnavailable`, `plan` source failure, `store` `DomainError`, unexpected exception traceback vs. generic `tasks.error`, context propagation/cleanup, heartbeat-thread context, credential/content leak checks in both formats, uvicorn routing, Web `request_id` correlation on manual sync/retry, and formatter SQL-parameter hiding).
   - Local SC-09 demonstration: unreachable Ollama (`http://127.0.0.1:9`) in both `LOG_FORMAT=json` and `LOG_FORMAT=text`; filtering solely by the `task_id` from `python -m task_runtime status` identified task, stage (`analyse`), step (`file`), UTC timestamp and `provider_unavailable` error without code changes.
-- Not run: Docker Compose build/run, minikube image build/load/apply/`kubectl logs`, real Ollama model, PostgreSQL-backed run.
+- Not run when recorded: Docker Compose build/run, minikube image build/load/apply/`kubectl logs`, real Ollama model, PostgreSQL-backed run.

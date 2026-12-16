@@ -1,0 +1,102 @@
+{
+  "recorded_at": "2026-12-16T03:13:35Z",
+  "note": "Second check of fix/runtime-gaps in a separate AI-assisted session, and the upgrade of the demonstration system.",
+  "plan_comparison": {
+    "old_code": "878a3a0",
+    "new_code": "ec8db67",
+    "repository": "develop history of this project",
+    "documents": [
+      "docs/decisions/ADR-0003-c-task-execution.md"
+    ],
+    "method": "Windows, native Git; the new code plans the five revisions in order and reuses the previous plan, the old code reads each revision in full",
+    "revisions": [
+      {
+        "revision": "8cde777",
+        "commits": 23,
+        "read": 23,
+        "reused": 0,
+        "new_s": 25.0,
+        "old_s": 25.4
+      },
+      {
+        "revision": "8d9520a",
+        "commits": 29,
+        "read": 6,
+        "reused": 23,
+        "new_s": 5.7,
+        "old_s": 31.2
+      },
+      {
+        "revision": "aafe3ff",
+        "commits": 30,
+        "read": 1,
+        "reused": 29,
+        "new_s": 1.3,
+        "old_s": 32.5
+      },
+      {
+        "revision": "baa7fe5",
+        "commits": 48,
+        "read": 18,
+        "reused": 30,
+        "new_s": 16.0,
+        "old_s": 50.9
+      },
+      {
+        "revision": "878a3a0",
+        "commits": 49,
+        "read": 1,
+        "reused": 48,
+        "new_s": 5.3,
+        "old_s": 52.6
+      }
+    ],
+    "plans_identical_except_reuse_version": true,
+    "analysis_keys_identical": true,
+    "config_digest_identical": true
+  },
+  "tests": {
+    "sqlite": {
+      "run": 198,
+      "failed": 0,
+      "skipped": 4
+    },
+    "postgresql": {
+      "run": 198,
+      "failed": 0,
+      "skipped": 0
+    }
+  },
+  "backup_tool": "gaps-normal.dump restored into an empty throwaway database (13 tables, 78 rows), a second restore refused, and a new backup of the restored database verified",
+  "demo_upgrade": {
+    "compose_project": "iacd-demo",
+    "from": "878a3a0 (code)",
+    "to": "b10e0b6",
+    "backup_before": {
+      "tables": 13,
+      "rows": 3618,
+      "verified": true
+    },
+    "first_sync": {
+      "commits_read": 29,
+      "commits_reused": 0,
+      "plan_ms": 74188,
+      "task_s": 81.1
+    },
+    "second_sync": {
+      "commits_read": 0,
+      "commits_reused": 29,
+      "plan_ms": 327,
+      "task_s": 4.2
+    },
+    "units_reused_each": 26,
+    "model_calls": 0,
+    "counts_before_and_after": {
+      "evidence": 453,
+      "change_sets": 26,
+      "analysis_runs": 26,
+      "candidates": 27
+    },
+    "candidate_digest_unchanged": true
+  }
+}

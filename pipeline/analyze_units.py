@@ -67,12 +67,20 @@ class ProviderUnavailable(Exception):
     """No usable response: connection refused, timeout or server-side error."""
 
 
+class ProviderTimeout(ProviderUnavailable):
+    """Timed out waiting for the provider to answer (eligible for a single worker retry)."""
+
+
 class ProviderError(Exception):
     """The provider answered with an error, e.g. an unknown model."""
 
 
 class PromptTooLarge(ProviderError):
     """The prompt would not fit the configured context window."""
+
+
+class OutputLimitReached(ProviderError):
+    """The provider stopped because it reached the output token limit (done_reason == 'length')."""
 
 
 # --- Providers ------------------------------------------------------------------------
@@ -115,7 +123,13 @@ def http_post_json(url, body, timeout):
         if error.code >= 500:
             raise ProviderUnavailable(f"HTTP {error.code}: {detail}") from error
         raise ProviderError(f"HTTP {error.code}: {detail}") from error
-    except (urllib.error.URLError, socket.timeout, TimeoutError, ConnectionError) as error:
+    except (socket.timeout, TimeoutError) as error:
+        raise ProviderTimeout(f"Timed out waiting for {url} after {timeout}s: {error}") from error
+    except urllib.error.URLError as error:
+        if isinstance(error.reason, (socket.timeout, TimeoutError)):
+            raise ProviderTimeout(f"Timed out waiting for {url} after {timeout}s: {error.reason}") from error
+        raise ProviderUnavailable(f"No response from {url}: {error}") from error
+    except ConnectionError as error:
         raise ProviderUnavailable(f"No response from {url}: {error}") from error
     try:
         return json.loads(raw)
@@ -130,13 +144,17 @@ class OllamaProvider:
 
     def __init__(self, model=DEFAULT_MODEL, base_url="http://localhost:11434", timeout=300,
                  num_ctx=8192, seed=42, transport=http_post_json, system_prompt=SYSTEM_PROMPT,
-                 think=False, num_predict=None):
+                 think=False, num_predict=None, keep_alive=None, max_output_tokens=None):
         self.model, self.base_url, self.timeout = model, base_url.rstrip("/"), timeout
         self.num_ctx, self.seed, self.transport = num_ctx, seed, transport
         self.system_prompt, self.think, self.num_predict = system_prompt, think, num_predict
+        self.keep_alive, self.max_output_tokens = keep_alive, max_output_tokens
 
     def describe(self):
         # Numbers are strings so the configuration digest does not depend on float formatting.
+        # Operational guards (timeout, keep_alive, max_output_tokens) are deliberately excluded:
+        # they control whether a call finishes, not the result of a completed call (any output
+        # truncated at max_output_tokens raises OutputLimitReached and is never saved).
         options = {"temperature": "0", "seed": str(self.seed),
                    "num_ctx": str(self.num_ctx), "think": "true" if self.think else "false"}
         if self.num_predict:  # only answers set it, so analysis config digests are unchanged
@@ -147,14 +165,23 @@ class OllamaProvider:
         # Ollama silently drops text beyond num_ctx; refuse instead (about 3 characters per token).
         if (len(self.system_prompt) + len(prompt)) / 3 > self.num_ctx * 0.8:
             raise PromptTooLarge(f"A {len(prompt)}-character {step} prompt may not fit num_ctx={self.num_ctx}")
+        predict = self.num_predict if self.num_predict is not None else self.max_output_tokens
+        options = {"temperature": 0, "seed": self.seed, "num_ctx": self.num_ctx}
+        if predict:
+            options["num_predict"] = predict
         body = {"model": self.model, "stream": False, "think": self.think, "format": schema,
                 "messages": [{"role": "system", "content": self.system_prompt},
                              {"role": "user", "content": prompt}],
-                "options": {"temperature": 0, "seed": self.seed, "num_ctx": self.num_ctx,
-                            **({"num_predict": self.num_predict} if self.num_predict else {})}}
+                "options": options}
+        if self.keep_alive is not None:
+            body["keep_alive"] = self.keep_alive
         reply = self.transport(f"{self.base_url}/api/chat", body, self.timeout)
         if reply.get("error"):
             raise ProviderError(str(reply["error"]))
+        if reply.get("done_reason") == "length":
+            raise OutputLimitReached(
+                f"The {step} step reached the output token limit (done_reason=length); truncated output was discarded"
+            )
         return (reply.get("message") or {}).get("content"), reply.get("model")
 
 
@@ -518,6 +545,8 @@ class UnitAnalysis:
             text, model = self.provider.generate(step, prompt, schema)
         except PromptTooLarge as error:
             raise AnalysisFailure("input_too_large", str(error)) from None
+        except OutputLimitReached as error:
+            raise AnalysisFailure("output_limit", str(error)) from None
         except ProviderUnavailable as error:
             raise AnalysisFailure("provider_unavailable", str(error)) from None
         except ProviderError as error:

@@ -1,5 +1,12 @@
 # ADR-0001: Separate web interaction from background analysis
 
+## Summary, 2026-12-15
+
+- **Decision:** the Web/API and the background analysis run as separate processes. They exchange data only through PostgreSQL.
+- **Why:** an analysis takes seconds to minutes and can fail. People must still be able to read and review decisions.
+- **Cost:** we must handle an interrupted worker ourselves, and one host has no failover.
+- **Current state:** implemented in `develop` at 878a3a0; interruption, restart and setup on a second computer were tested. Team acceptance is pending. The sections below are the original record, with outdated points corrected.
+
 ## Record and provenance
 
 - Status: Proposed; team acceptance pending.
@@ -42,6 +49,8 @@ A long-running task should not prevent record browsing. Failed/interrupted tasks
 One worker and one host limit concurrency and availability. Revisit if the demonstrated workload requires parallel analysis, host-failure tolerance or operational separation beyond this PoC.
 
 ## Planned validation
+
+Update, 2026-12-15: checks 2 to 5 passed on the final version (AC-13, AC-12, AC-14 and AC-17 in [acceptance](../validation/ACCEPTANCE.md#final-acceptance-status-2026-12-15-europelondon)). For check 1, the Web/API answered requests for task progress during an analysis, and stored decisions stayed readable while the worker was stopped. Review work during a running analysis was not recorded as a separate test.
 
 Use AC-08, AC-09 and AC-11 through AC-17 in the [acceptance plan](../validation/ACCEPTANCE.md). In particular:
 

@@ -1,0 +1,69 @@
+{
+  "recorded_at": "2026-12-16T02:24:25Z",
+  "source_project": "iacd-gaps",
+  "restore_project": "iacd-gaps-restore-d2d566",
+  "running_restore_project": "iacd-gaps-restore-run-d2d566",
+  "manifest_normal": {
+    "compose_project": "iacd-gaps",
+    "created_at": "2026-12-16T02:19:46+00:00",
+    "database": "decision_review",
+    "file": "gaps-normal.dump",
+    "format": "iacd-pg-full-v1",
+    "postgres_version": "17.11 (Debian 17.11-1.pgdg13+2)",
+    "schema_versions": {
+      "review_schema_version": 2,
+      "runtime_schema_version": 1
+    },
+    "sha256": "2795813b9324121ac4f8fe8d0b4497a98428b40cd9a23099810122d17198d594",
+    "size_bytes": 43553,
+    "tables": {
+      "analysis_runs": 7,
+      "candidate_citations": 9,
+      "candidates": 7,
+      "change_sets": 7,
+      "evidence": 14,
+      "reviews": 3,
+      "runtime_schema_version": 1,
+      "schema_version": 1,
+      "source_observations": 1,
+      "task_attempts": 4,
+      "task_mutations": 4,
+      "task_units": 17,
+      "tasks": 3
+    }
+  },
+  "snapshot_identical_after_restore": true,
+  "all_candidates_md5": "e00e97881926ce1aff82b810e0acd279",
+  "approved_md5": "b64f040b1fad6f27dbd8a76aae038885",
+  "first_poll_after_restore": {
+    "poll": "unchanged"
+  },
+  "sequence_increment_verified": {
+    "before": 1,
+    "after": 2
+  },
+  "new_commit_after_restore": {
+    "task_id": "task-e58d885a148d43a899445280bb2a9951",
+    "state": "Completed",
+    "required_units": 7,
+    "reused_units": 6,
+    "analysed_units": 1,
+    "wall_s": 73.11
+  },
+  "error_refusals": {
+    "corrupt_dump_rejected": true,
+    "corrupt_dump_stderr": "Error: Backup checksum verification failed for corrupt.dump: expected sha256=2795813b9324121ac4f8fe8d0b4497a98428b40cd9a23099810122d17198d594 (43553 bytes), got sha256=a692e47b6d7a7e965bdc852ab657082ad8f489d6134fbc32214683e69e849519 (43553 bytes).",
+    "nonempty_target_rejected": true,
+    "nonempty_target_stderr": "Error: Refusing restore: target database 'decision_review' already contains 13 table(s) in schema public (analysis_runs, candidate_citations, candidates, change_sets, evidence...). Restore into an empty database only.",
+    "running_writers_rejected": true,
+    "running_writers_stderr": "Error: Refusing restore while web, worker is running. Stop application services and start only `db` (`docker compose up -d --wait db`), because web and worker create tables on startup."
+  },
+  "running_task_backup_restore": {
+    "task_id": "task-35e43da58cc14bd4903cc779ff338b40",
+    "recovered_state": "Failed",
+    "recovered_error": "Interrupted: the worker stopped while this task was running. Use Retry to continue.",
+    "retry_state": "Completed",
+    "retry_wall_s": 79.27,
+    "duplicate_analysis_keys": 0
+  }
+}

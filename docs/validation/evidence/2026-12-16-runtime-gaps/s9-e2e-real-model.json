@@ -1,0 +1,54 @@
+{
+  "recorded_at": "2026-12-16T02:35:13Z",
+  "project": "iacd-gaps-e2e-ca1766",
+  "image": "iacd-runtime:gaps-test",
+  "model": "qwen3.5:4b-q4_K_M",
+  "first_import": {
+    "task_id": "task-73ea3de18a644156bfd093888d1974e1",
+    "state": "Completed",
+    "units": "5/5",
+    "wall_s": 74.0
+  },
+  "review": {
+    "original_title": "Adoption of SQLite for data storage",
+    "edited_title": "Store parcel events in SQLite",
+    "timeline_count": 2
+  },
+  "questions": {
+    "answerable_status": "answered",
+    "answerable_claims": 2,
+    "unanswerable_status": "insufficient_evidence"
+  },
+  "auto_update_commits_3_4": {
+    "task_id": "task-5861a65a61a6442caf4756b48d501435",
+    "state": "Completed",
+    "wall_s": 13.64,
+    "plan_frozen": {
+      "commits": 6,
+      "commits_read": 2,
+      "commits_reused": 4,
+      "duration_ms": 1990
+    },
+    "units_reused": 5,
+    "units_analysed": 1
+  },
+  "repeat_sync": {
+    "task_id": "task-7b1add261c0f476c8a090a10b3c01299",
+    "state": "Completed",
+    "wall_s": 3.16,
+    "plan_frozen": {
+      "commits": 6,
+      "commits_read": 0,
+      "commits_reused": 6,
+      "duration_ms": 973
+    },
+    "counts_unchanged": true,
+    "counts": {
+      "evidence": 14,
+      "change_sets": 6,
+      "analysis_runs": 6,
+      "candidates": 6,
+      "reviews": 3
+    }
+  }
+}

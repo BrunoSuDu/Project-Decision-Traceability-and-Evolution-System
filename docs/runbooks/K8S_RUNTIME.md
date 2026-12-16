@@ -1,6 +1,6 @@
 # Kubernetes runtime (minikube): Web/API + worker + PostgreSQL
 
-Second deployment of the same application, next to [Docker Compose](C_RUNTIME.md). The design and its trade-offs are in [ADR-0004](../decisions/ADR-0004-kubernetes-deployment.md). Verified on Windows 11 with minikube v1.39.0 (docker driver, Kubernetes v1.37.0) and kubectl v1.37.3, using the scripted provider and a public sample repository; see the [session](../memory/sessions/2026-12-05-k8s-deployment.md). A private repository and a real model were not run.
+Second deployment of the same application, next to [Docker Compose](C_RUNTIME.md). The design and its trade-offs are in [ADR-0004](../decisions/ADR-0004-kubernetes-deployment.md). Verified on Windows 11 with minikube v1.39.0 (docker driver, Kubernetes v1.37.0) and kubectl v1.37.3: first on 2026-12-05 with the scripted provider and a public sample repository ([session](../memory/sessions/2026-12-05-k8s-deployment.md)), and on 2026-12-16 with the real model (`qwen3.5:4b-q4_K_M`) served by an external GPU Ollama container via the `k8s-real-model/` overlay ([session](../memory/sessions/2026-12-16-runtime-gaps.md)). A private repository with a token and another member's Kubernetes reproduction were not run.
 
 ## What runs
 
@@ -91,11 +91,11 @@ Apply again after editing either file (`kubectl apply -k k8s`). The generated na
 
 Polling, tasks, retry and coverage work as in the [Compose guide](C_RUNTIME.md#inspect-the-real-workflow). The sidecar only fetches; the worker still decides when to create a task (every `POLL_INTERVAL_SECONDS`).
 
-Before changing `SOURCE_CONFIG_ID` or any other source or model setting, wait until no task is Running. A task Running under the old configuration is not recovered by the new worker and stays Running (OF-26).
+If `SOURCE_CONFIG_ID` changes while a task is `Running`, startup recovery on the new worker pod recovers `Running` tasks of **every** configuration as `Failed` (Interrupted) so no stale `Running` task is left behind (OF-26). `Queued` tasks of an older configuration remain `Queued` and can continue if you switch back to that configuration name.
 
 The copy follows the source branch even if it is rewritten (force-push), as a fresh clone would; the `source-fetch` log then shows a WARNING line. Rewritten commits have new identities, so the worker analyses them as new units, and their candidates appear next to the earlier ones.
 
-The worker's liveness probe checks a heartbeat file. The worker refreshes it between tasks and before each unit, and during a model call for at most `ANALYZER_TIMEOUT` (or the scripted delay) plus 60 s. A worker stuck anywhere else, for example on an unresponsive database or Git command, is restarted about four to four and a half minutes later: the probe fails after three to three and a half minutes, and a stuck process does not act on SIGTERM, so the 60 s grace period follows. Startup recovery then marks its task Failed for a retry.
+The worker's liveness probe checks a heartbeat file. The worker refreshes it between tasks, after each commit read while freezing a plan (OF-30), before each unit, and during a model call for at most `ANALYZER_TIMEOUT` (default 120 s) or the scripted delay plus 60 s. A worker stuck anywhere else, for example on an unresponsive database or Git command, is restarted about four to four and a half minutes later: the probe fails after three to three and a half minutes, and a stuck process does not act on SIGTERM, so the 60 s grace period follows. Startup recovery then marks its task Failed for a retry.
 
 ## Diagnose a failed task
 
@@ -167,14 +167,58 @@ kubectl delete namespace iacd
 
 This deletes every object, the database volume and all its records. Then apply again. `minikube delete` removes the whole cluster, including the loaded image.
 
-## Real model (not set up)
+## Real model (served outside the cluster)
 
-`ANALYZER_PROVIDER=scripted` is the default, so everything stored is labelled synthetic. Switching to `ollama` needs a model server the pods can reach at `ANALYZER_OLLAMA_URL`, and none exists yet:
+`k8s/` keeps `ANALYZER_PROVIDER=scripted` as the default so machines without a GPU can still deploy the cluster. To run with the real local model (`qwen3.5:4b-q4_K_M`), run Ollama in a GPU-enabled Docker container on the host bound strictly to `127.0.0.1:11435` (so the unauthenticated model server is never exposed to the LAN) and apply the companion `k8s-real-model/` overlay.
 
-- In the verification session, Ollama on the Windows host did not answer on `localhost:11434`, and from inside the pods `host.minikube.internal:11434` was refused. A host Ollama would at least need to listen on all interfaces (`OLLAMA_HOST=0.0.0.0`); this is untested. Ollama has no authentication, so listening on all interfaces exposes it to the local network: restrict it with the Windows firewall to the Docker/minikube network.
-- An Ollama Deployment inside the cluster (the default URL `http://ollama:11434` anticipates a Service with that name) needs GPU access through minikube and enough memory for the model (A-OF-04, A-OF-12); not attempted.
+The steps below were verified on Windows 11 with Docker Desktop and minikube v1.39.0 (docker driver). **On Linux, `host.minikube.internal` or host-loopback forwarding behaves differently and has not been tested.**
 
-Until one of these is verified, use [Compose](C_RUNTIME.md) for real-model runs.
+1. Make sure no other Ollama container currently holds a model loaded in VRAM (on an 8 GiB GPU, wait for idle unload or run `ollama stop <model>` in the other container).
+2. Start the external Ollama container using the shared model cache volume (with `OLLAMA_NOPRUNE=1` so shared files are kept):
+
+   ~~~powershell
+   docker run -d --name iacd-k8s-ollama --gpus all `
+     -p 127.0.0.1:11435:11434 `
+     -v iacd-analysis_ollama_models:/root/.ollama `
+     -e OLLAMA_MAX_LOADED_MODELS=1 -e OLLAMA_NUM_PARALLEL=1 -e OLLAMA_NOPRUNE=1 `
+     ollama/ollama:0.40.3
+   ~~~
+
+   Pull the model once if it is not yet in the shared volume: `docker exec iacd-k8s-ollama ollama pull qwen3.5:4b-q4_K_M`.
+3. Start an isolated minikube profile (avoid reusing a database that holds `scripted` synthetic runs for the same commits; see OF-34) and load the image:
+
+   ~~~powershell
+   minikube start -p iacd-model --driver=docker --keep-context --memory=4g --cpus=4
+   docker build -f runtime.Dockerfile -t iacd-runtime:k8s .
+   minikube -p iacd-model image load iacd-runtime:k8s
+   ~~~
+
+4. Check pod-to-Ollama connectivity before deploying:
+
+   ~~~powershell
+   kubectl --context iacd-model run ollama-probe --rm -i --restart=Never `
+     --image=iacd-runtime:k8s --image-pull-policy=IfNotPresent `
+     --command -- python -c "import urllib.request; print(urllib.request.urlopen('http://host.minikube.internal:11435/api/tags', timeout=10).read().decode())"
+   ~~~
+
+5. Create `k8s/secrets.env` (step 3 of First deployment) and deploy the overlay:
+
+   ~~~powershell
+   kubectl --context iacd-model apply -k k8s-real-model
+   kubectl --context iacd-model get pods -n iacd -w
+   kubectl --context iacd-model port-forward -n iacd svc/web 18030:8000
+   ~~~
+
+   `k8s-real-model/kustomization.yaml` merges `ANALYZER_PROVIDER=ollama`, `ANALYZER_OLLAMA_URL=http://host.minikube.internal:11435`, `ANALYZER_NUM_CTX=16384` and `SOURCE_CONFIG_ID=k8s-real-model` on top of `k8s/`. For local-only testing without a GitHub token, a bare repository can be served read-only on `127.0.0.1:9419` with `git daemon` and pointed to from a git-ignored overlay (`git://host.minikube.internal:9419/<name>.git`); do not use `git://` outside local testing.
+6. When finished, unload the model to free GPU memory, stop the external Ollama container and stop the cluster:
+
+   ~~~powershell
+   docker exec iacd-k8s-ollama ollama stop qwen3.5:4b-q4_K_M
+   docker stop iacd-k8s-ollama
+   minikube stop -p iacd-model
+   ~~~
+
+   To remove the temporary cluster completely, run `minikube delete -p iacd-model`.
 
 ## Troubleshooting
 

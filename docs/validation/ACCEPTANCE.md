@@ -1,8 +1,10 @@
 # Acceptance plan and evidence
 
-Source: Requirements and Tech Selection sheets of the [engineering package](../PL2_Engineering_Package_v2.1.xlsx). Current summary reviewed 2026-10-29; the dated A/B/C checkpoints below retain their original environments, revisions and results. Component/scripted tests, real-model execution and formal quality/full-system acceptance have different scopes. No full integrated PoC requirement is marked passed.
+Source: Requirements and Tech Selection sheets of the [engineering package](../PL2_Engineering_Package_v2.1.xlsx). The current result is in [final acceptance status](#final-acceptance-status-2026-12-15-europelondon) and in the [full PoC matrix](#full-poc-matrix), both dated 2026-12-15. The other dated checkpoints retain their original environments, revisions and results. Component/scripted tests, real-model execution and decision quality have different scopes.
 
-## Current integrated execution boundary
+## Integrated execution boundary, 2026-10-29
+
+This section describes the system before the final version. It is kept as history.
 
 Implementation baseline: `develop` at `8cde777` (PR #8), with A's corrected `a-prompts-v1.1` / `a-analyser-0.2`, B review storage and C's real worker/task/coverage service. The [runtime guide](../runbooks/C_RUNTIME.md) is the current startup reference; the old component handoffs are dated checkpoints.
 
@@ -120,27 +122,29 @@ Evidence: ignored `.local/iacd-b-verify-55e2ee369987/summary.json`, individual b
 
 ### Full PoC matrix
 
+Status updated on 2026-12-15 for `develop` at 878a3a0. The earlier statuses are in the Git history of this file. Details and evidence: [final acceptance status](#final-acceptance-status-2026-12-15-europelondon).
+
 | ID | Requirement | Planned check and expected evidence | Current status |
 | --- | --- | --- | --- |
-| AC-01 | FR-01 | Import commits/diffs, selected versioned documents and an optional supplied discussion export; retain content/revisions/URLs or IDs and report missing material | A Git evidence builder and real-source acquisition recorded; selected-document/discussion import and full check pending |
-| AC-02 | FR-02 | Shared explicit PR/issue references form a change set; an unlinked commit forms its own; retain source membership without assuming one decision | Component checks passed on synthetic fixtures (2026-10-25); demonstration repo has no explicit references; full check not run |
-| AC-03 | FR-03 | Formatting-only input yields zero candidates; documented reasons cite evidence; removing reason evidence yields Unknown | Scripted-provider guards passed; A real run completed with one candidate, but ground truth contains no real decisions and quality acceptance is not run |
-| AC-04 | FR-04 | Edit title/description/reason; approve one and reject another; only approved history appears in queries | B synthetic component passed; integrated check not run |
-| AC-05 | FR-05 | Inspect original evidence/proposal alongside later human edits, status and review time; human additions retain their origin | B synthetic component passed; integrated check not run |
-| AC-06 | FR-06 | Ask one question; cite exact approved record/source revisions and coverage; flag newer detected/imported work awaiting analysis/review | B interface/snapshot checks passed; real A/C check not run |
-| AC-07 | FR-07 | Sort approved records by earliest linked commit time, display review time separately, open evidence, and preserve records on later import | B synthetic timeline passed; real import integration not run |
-| AC-08 | FR-08 | New branch changes queue once without manual sync; unchanged source queues nothing; completed zero-candidate results remain valid | Not run |
-| AC-09 | FR-09 | Trigger sync, observe Queued/Running/Completed/Failed, inspect an error and retry a failed task | B synthetic service/UI passed; actual C worker not run |
+| AC-01 | FR-01 | Import commits/diffs, selected versioned documents and an optional supplied discussion export; retain content/revisions/URLs or IDs and report missing material | **Partial.** Commits, diffs and selected versioned documents are imported, and a missing document is reported. Discussion exports are not implemented |
+| AC-02 | FR-02 | Shared explicit PR/issue references form a change set; an unlinked commit forms its own; retain source membership without assuming one decision | **Passed** with the real model: two commits that name #3 formed one change set; commits without a reference stayed alone |
+| AC-03 | FR-03 | Formatting-only input yields zero candidates; documented reasons cite evidence; removing reason evidence yields Unknown | **Partial.** With the real model, the formatting-only commit gave no candidate and documented reasons cite evidence; the unknown-reason rule passed with a scripted model. Decision quality is not measured |
+| AC-04 | FR-04 | Edit title/description/reason; approve one and reject another; only approved history appears in queries | **Passed**: one proposal edited and approved, one approved, one rejected; history shows only approved records |
+| AC-05 | FR-05 | Inspect original evidence/proposal alongside later human edits, status and review time; human additions retain their origin | **Passed**: the AI proposal stays unchanged next to the reviewer version, status and time. Reviewer identity is declared, not authenticated |
+| AC-06 | FR-06 | Ask one question; cite exact approved record/source revisions and coverage; flag newer detected/imported work awaiting analysis/review | **Passed** for citations, the "insufficient evidence" result and the pending-review notice. Answers can be wrong: 13 of 16 development questions were as expected |
+| AC-07 | FR-07 | Sort approved records by earliest linked commit time, display review time separately, open evidence, and preserve records on later import | **Passed**: approved records in source-time order, with separate review time; they stayed unchanged after later imports |
+| AC-08 | FR-08 | New branch changes queue once without manual sync; unchanged source queues nothing; completed zero-candidate results remain valid | **Passed**: new commits started one task without a manual sync after 3.6 s (first computer) and 8.1 s (second computer); an unchanged branch started none |
+| AC-09 | FR-09 | Trigger sync, observe Queued/Running/Completed/Failed, inspect an error and retry a failed task | **Passed**: manual sync, the four task states, error messages and Retry work with the real worker |
 | AC-10 | FR-10 | Multi-repository correlation | Not Now; excluded from PoC |
-| AC-11 | NFR-01 | Restart application and worker; evidence, decisions, review data and task records retain content and status | B app-instance and Docker container-recreation persistence/recovery passed; worker/task runtime restart not run |
-| AC-12 | NFR-02 | Repeat unchanged source/configuration; reuse completed analysis and retain unique counts and approved edits | B local unit reuse passed; task integration not run |
-| AC-13 | NFR-03 | Simulate failure and worker interruption; startup marks leftover Running tasks Failed with an interruption error; manual retry creates no duplicate decisions | B rollback/review-retry passed; worker recovery not run |
-| AC-14 | NFR-04 | Disable AI; browsing/review of stored material works; AI-dependent actions expose service unavailability | B browsing/review and unconnected/failing-answer service checks passed; real provider integration pending |
-| AC-15 | NFR-05 | Trace a candidate to repository, branch, analysed revision, analysis time and model/prompt configuration version | A standalone payload records source/configuration/raw output; B synthetic metadata traced; actual A-to-B walkthrough pending |
-| AC-16 | NFR-06 | Run the same package under two supported configurations without source edits | Not run |
-| AC-17 | NFR-07 | Another member starts Web/API, one worker and database, then demonstrates import, review, timeline, chat and update detection | Not run |
-| AC-18 | C-01 | Record the selected small repository/branch and snapshot; import available branch history without adding arbitrary-scale/range requirements | A proposed and used git-CI-tutorial-LAIA main at 0c2d00869f78d4291e921abaa418f81433635527; B/C scope confirmation and integrated use pending |
-| AC-19 | C-02 | Compare source files/refs before and after import/analysis/review; verify read-only source access and internal-only review changes | A standalone Docker session records read-only mount and unchanged source; full import/analysis/review integration not run |
+| AC-11 | NFR-01 | Restart application and worker; evidence, decisions, review data and task records retain content and status | **Passed**: all containers were removed and recreated; evidence, decisions, reviews and tasks were unchanged |
+| AC-12 | NFR-02 | Repeat unchanged source/configuration; reuse completed analysis and retain unique counts and approved edits | **Passed**: 1600 of 1600 units reused in 30 repeated syncs, 0 duplicates, 3 approved edits unchanged |
+| AC-13 | NFR-03 | Simulate failure and worker interruption; startup marks leftover Running tasks Failed with an interruption error; manual retry creates no duplicate decisions | **Passed**: 38 of 38 counted interruptions recovered after one Retry, 0 duplicates (scripted model); one interruption also passed with the real model |
+| AC-14 | NFR-04 | Disable AI; browsing/review of stored material works; AI-dependent actions expose service unavailability | **Passed**: with the model stopped, browsing and saving a review worked, and a question returned a clear 503 |
+| AC-15 | NFR-05 | Trace a candidate to repository, branch, analysed revision, analysis time and model/prompt configuration version | **Passed**: a decision leads to its repository, branch, revision, analysis time, model, prompt version and settings |
+| AC-16 | NFR-06 | Run the same package under two supported configurations without source edits | **Passed**: the same image ran with a scripted and with a real model, changed only by settings |
+| AC-17 | NFR-07 | Another member starts Web/API, one worker and database, then demonstrates import, review, timeline, chat and update detection | **Passed** on 2026-12-15 on the computer of David Fernandes (member C); see the [evidence](evidence/2026-12-15-final/ac17-evidence-2026-12-15-212439-passed.txt) |
+| AC-18 | C-01 | Record the selected small repository/branch and snapshot; import available branch history without adding arbitrary-scale/range requirements | **Passed**: each deployment reads one configured repository and branch, and every run records its revision |
+| AC-19 | C-02 | Compare source files/refs before and after import/analysis/review; verify read-only source access and internal-only review changes | **Passed**: the source is mounted read-only and had no changes after import, analysis and review |
 
 The timeline's source time and review time are not verified historical decision dates. A cited historical record does not establish the latest code or deployment state.
 
@@ -148,8 +152,8 @@ The timeline's source time and review time are not verified historical decision 
 
 | Stage | Evidence required | Current state |
 | --- | --- | --- |
-| Task PR into develop | Applicable extractor/application checks, source/doc consistency, another member's review | Policy documented; GitHub enforcement and CI not configured here |
-| Integrated PoC | End-to-end acceptance on a named source snapshot, recorded configuration and known limitations | A and B components present; runtime connections, C worker and complete acceptance pending |
+| Task PR into develop | Applicable extractor/application checks, source/doc consistency, another member's review | Final version merged in PR #13 on 2026-12-15 with passing local tests. GitHub shows no review by another member. CI is not configured |
+| Integrated PoC | End-to-end acceptance on a named source snapshot, recorded configuration and known limitations | Reached on 2026-12-15 for `develop` at 878a3a0, except AC-01 and AC-03 (partial); AC-10 is not in scope |
 | Release PR from develop to main | Reviewed source revision, passed applicable checks, documented release/startup and recovery procedure | Not established |
 | Authorized deployment | Exact deployed revision/artifact identity, healthy startup, restart/persistence evidence and recovery result | Not run |
 
@@ -307,3 +311,70 @@ Working tree on `fix/answer-generation` from `8befc8c`, Windows 11, Docker Compo
 | Commit-unit regression (`demo-source` at `8d9520a`) | Unchanged: `26 4646fa30f2cfd46518150832fe9321dc` |
 
 Not run: Kubernetes, another machine, a labelled question set.
+
+## Final acceptance status, 2026-12-15 (Europe/London)
+
+Version: `develop` at 878a3a0 (PR #13). It has the same files as `integration/final-demo` at baa7fe5. The requirement status below is the proposal for the final defence; the team confirms it together.
+
+| Result | Number | Requirements and constraints |
+| --- | --- | --- |
+| Satisfied | 16 | FR-02, FR-04 to FR-09, NFR-01 to NFR-07, C-01, C-02 |
+| Partly satisfied | 2 | FR-01 (no discussion exports), FR-03 (decision quality not measured) |
+| Not in scope | 1 | FR-10 (several repositories) |
+
+| Evidence | What it covers |
+| --- | --- |
+| [End-to-end run](evidence/2026-12-15-final/e2e-final-version.json), 11 of 11 steps, real model | AC-01 to AC-09, AC-11 to AC-15, AC-19. The run used the final code before it was committed. A script acted as the reviewer |
+| [NFR measurements](#repeated-nfr-02-and-nfr-03-measurements-2026-12-15-europelondon) | AC-12, AC-13, AC-16 and browsing in AC-14 |
+| [Question check](evidence/2026-12-15-final/question-check.json), 16 questions, real model | AC-06. A development check, not an accuracy result |
+| [Second computer](evidence/2026-12-15-final/ac17-evidence-2026-12-15-212439-passed.txt), real model | AC-17, AC-08 |
+| Automated tests | 168 run on SQLite (4 skipped) and 168 on PostgreSQL, no failure |
+
+### AC-17: setup on another member's computer
+
+| Item | Recorded result |
+| --- | --- |
+| Tester and computer | David; Windows 11, GTX 1660 Ti (6 GB), Docker 29.8.2 |
+| Version and time | Fresh clone of `develop` at 878a3a0; 20:55 to 21:24 UTC |
+| Start | Four services running: database, Web/API, worker and Ollama |
+| Import | 3 of 3 units completed, 2 proposals |
+| Update detection | New commits seen after 8.1 s, without a manual sync; 4 of 4 units completed |
+| Review and timeline | 3 decisions approved; 3 records in the timeline |
+| Questions | One question answered, with 2 sources |
+| Source | The sample repository was not changed |
+
+Limits: the sample was small and synthetic, and a script ran the commands and asked the question. The file says that a proposal was reviewed in the browser, but not who clicked. Both tested computers run Windows with an NVIDIA GPU. A start with CPU only and a real model in Kubernetes (OF-27) were not tested.
+
+## Runtime gap fixes, 2026-12-16 (Europe/London)
+
+Branch: `fix/runtime-gaps` atop `docs/final-acceptance` (`499e325`, code identical to `develop` at `878a3a0`). Environment: Windows 11, Python 3.10.11, RTX 3070 Ti Laptop GPU (8 GiB VRAM), Docker 27.3.1, PostgreSQL 17, `ollama/ollama:0.40.3`, `qwen3.5:4b-q4_K_M`, minikube v1.39.0 (Kubernetes v1.37.0, profile `iacd-model`), image `iacd-runtime:gaps-test` (also loaded into `iacd-model` as `iacd-runtime:k8s`). Raw results are in [evidence/2026-12-16-runtime-gaps](evidence/2026-12-16-runtime-gaps/). Requirement summary counts above are intentionally unchanged.
+
+| Check | Result and observed evidence |
+| --- | --- |
+| Full SQLite suite (`python -B -X utf8 -m unittest discover -s tests`) | 198 run, 194 passed, 4 PostgreSQL-only skipped (167.5 s; up from 168 baseline with 30 new tests in `test_incremental_plan.py`, `test_c_runtime.py`, `test_model_resilience.py` and `test_full_backup.py`) |
+| Disposable PostgreSQL suite (`scripts/verify_postgres.py`, PostgreSQL 17.10) | 198 run, 198 passed, 0 skipped (218.3 s) |
+| W1 plan & key compatibility ([w1-plan-comparison.json](evidence/2026-12-16-runtime-gaps/w1-plan-comparison.json)) | Plans generated by `fix/runtime-gaps` (full and incremental) matched unmodified `878a3a0` except for top-level `"reuse_version": "1"`, with 100% identical analysis keys on `parcel-tracker` (8 units with selected ADR, 4/8 commits read incrementally) and `develop` at `878a3a0` (46 units, 767 evidence records, 1/49 commits read incrementally) |
+| W1 Docker bind-mount timing ([w1-compose-benchmark.json](evidence/2026-12-16-runtime-gaps/w1-compose-benchmark.json)) | Same host, Windows Docker `:ro` bind mount, clone of `develop` (`878a3a0`, 49 commits -> +1 commit, scripted): adding 1 commit took 182,982 ms (`iacd-runtime:final`) vs 1,167 ms (`iacd-runtime:gaps-test`, 1 read / 49 reused); repeat sync with 0 new commits took 185,130 ms vs 837 ms (0 read / 50 reused); initial 49-commit read stayed healthy with per-commit heartbeat |
+| W2 cross-configuration recovery (`tests/test_c_runtime.py`) | Starting worker with config B recovered config A's `Running` task as `Failed` (`INTERRUPTED`), bumped `version` and `fence`, refused A's stale writes, left `Queued`/`Completed`/`Failed` tasks untouched, logged per-configuration `tasks_recovered`, reported 0 `Running` and 1 `interrupted` attempt in metrics, and allowed Retry after switching back to A |
+| W3 real-model retention & timeout retry ([w3-real-model-check.json](evidence/2026-12-16-runtime-gaps/w3-real-model-check.json)) | `iacd-gaps` with `qwen3.5:4b-q4_K_M` (`num_ctx=16384`): initial 5/5 import completed in 102.7 s and `ollama ps` reported `29 minutes from now` (`keep_alive=30m`); with `ANALYZER_TIMEOUT=20` and `ollama-nvidia` paused then unpaused after `ProviderTimeout` (20,027 ms), the automatic single retry succeeded in 3,506 ms and completed 6/6 units in 1 attempt; `config_digest` matched the `878a3a0` baseline (`de620c7f...`) |
+| W4 real PostgreSQL backup & restore ([w4-backup-restore-check.json](evidence/2026-12-16-runtime-gaps/w4-backup-restore-check.json)) | `scripts/full_backup.py` backed up and verified all 13 tables (78 rows) of `iacd-gaps` (including 2 edited+approved, 1 rejected, and a 2-attempt retried task), dropped its `iacd_verify_*` database, and restored into fresh project `iacd-gaps-restore-d2d566`: identical row counts and candidate/approved MD5 digests, first poll `unchanged` with `source_observations.id` sequence incrementing `1 -> 2`, +1 commit analysed only 1/7 units. Corrupt checksum, non-empty target and running `web`/`worker` were all refused. A second backup taken while a task was `Running` restored into `iacd-gaps-restore-run-d2d566`, recovered as `Failed (Interrupted)` at startup and completed on Retry with 0 duplicates |
+| W5 Kubernetes real model ([w5-k8s-real-model.json](evidence/2026-12-16-runtime-gaps/w5-k8s-real-model.json)) | Minikube profile `iacd-model` with `k8s-real-model/` overlay -> external GPU Ollama on `http://host.minikube.internal:11435` (bound to `127.0.0.1:11435`), local read-only `git daemon` for `parcel-tracker`: all pods Running with 0 unexpected restarts; initial 5/5 real-model analysis (`synthetic=false`, `actual_model=qwen3.5:4b-q4_K_M`, 69.5 s cold-start call); 2 approved candidates -> 1 cited answer (2 claims) and 1 `insufficient_evidence`; AC-08 update read 1/5 commits (20 ms) and analysed 1/6 units; AC-13 force-deleted worker recovered and retried with 0 duplicates, and the replacement pod's next update still reused 6/7 commits from PostgreSQL (16 ms); stopping Ollama kept browsing 200, returned 503 on questions, failed a new task with `provider_unavailable`, and retried cleanly after Ollama restarted |
+| Real-model E2E on clean DB ([s9-e2e-real-model.json](evidence/2026-12-16-runtime-gaps/s9-e2e-real-model.json)) | `iacd-gaps-e2e-ca1766`, `parcel-tracker` + ADR, `qwen3.5:4b-q4_K_M`: 5/5 auto-import (74.0 s), edit+approve/approve/reject review, 2-node timeline, 1 answered + 1 `insufficient_evidence` question, auto-detected 2 `#3` commits reading 2/6 commits (1,990 ms) and analysing 1/6 units, repeat sync reading 0/6 commits (973 ms) with unchanged counts and preserved edit |
+| Scripted NFR regression (`scripts/measure_nfr.py`, separate from formal totals) | [NFR-02](evidence/2026-12-16-runtime-gaps/s9-nfr02-regression.json): 5/5 repeats, 20/20 units reused, 0 changes (1 approved edit kept). [NFR-03 analysis](evidence/2026-12-16-runtime-gaps/s9-nfr03-analysis-regression.json): 5/5 killed analysing, 5/5 recovered, 0 duplicates (3.34–3.39 s). [NFR-03 planning](evidence/2026-12-16-runtime-gaps/s9-nfr03-planning-regression.json): 5/5 killed planning, 5/5 recovered, 0 duplicates (3.25–3.45 s) |
+| Upgrade & rollback ([s9-upgrade-rollback.json](evidence/2026-12-16-runtime-gaps/s9-upgrade-rollback.json)) | Seeded DB on `iacd-runtime:final` (`878a3a0`), upgraded to `iacd-runtime:gaps-test` (poll `unchanged`, 5/5 units reused, +1 commit read 1/5 commits, 0 duplicates, approved edit kept), rolled back to `iacd-runtime:final` (healthy, all records browsable, poll `unchanged`, schema versions still B=2 / C=1) |
+| Live demonstration environment (`iacd-demo`) | Unchanged: identical container `StartedAt` timestamps, `/health` ok, 27 pending candidates, 0 approved, 11 completed tasks |
+
+Not tested in this checkpoint: private GitHub repository clone with `SOURCE_GIT_TOKEN` in Kubernetes (no token created), Kubernetes real-model networking on Linux hosts, CPU-only inference timing, another member's reproduction of the updated branch, and browser UI scripts (no UI files changed).
+
+### Second check and demonstration upgrade, 2026-12-16 (Europe/London)
+
+Recorded after the table above, so its "Unchanged" row for `iacd-demo` describes the state before this upgrade. Raw values: [review-and-demo-upgrade.json](evidence/2026-12-16-runtime-gaps/review-and-demo-upgrade.json).
+
+| Check | Result and observed evidence |
+| --- | --- |
+| Full suites, run again in a separate AI-assisted session | SQLite 198 run, 0 failed, 4 skipped; PostgreSQL 198 of 198 passed |
+| Plans at five `develop` revisions, with ADR-0003 as a selected document | The new code, reusing each previous plan, gave the same plans (except `reuse_version`), analysis keys and configuration digest as `878a3a0`; the last revision read 1 of 49 commits (5.3 s against 52.6 s, native Windows Git) |
+| Backup tool | An existing dump was restored into an empty database, a second restore was refused, and a new backup was verified |
+| `iacd-demo` upgraded to `b10e0b6` | Verified backup first (13 tables, 3618 rows). The first task read all 29 commits (74.2 s) and the second read none (0.3 s). Both reused 26 of 26 units without a model call. Counts (453 evidence, 26 change sets, 26 runs, 27 candidates) and the candidate digest did not change |
+
+The Kubernetes, model-timeout, rollback and Docker timing checks above were not run a second time; only their evidence files were read.

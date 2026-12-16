@@ -1,5 +1,12 @@
 # ADR-0002: Implement the first B review slice with Python and relational storage
 
+## Summary, 2026-12-15
+
+- **Decision:** a Python Web/API (FastAPI) with a plain HTML, CSS and JavaScript interface. Records are stored in a relational database, PostgreSQL in the full system. A person must approve a proposal before it enters the history.
+- **Why:** one language and no separate frontend build keep the system small. The AI makes mistakes, so a person decides what is history.
+- **Cost:** there is no login, so the reviewer's name is declared and not verified. Review takes time.
+- **Current state:** implemented in `develop` at 878a3a0 and tested with the real model and PostgreSQL. Team acceptance is pending. The sections below are the original record, with outdated points corrected.
+
 ## Record and provenance
 
 - Record status: Proposed for team integration; the requester approved proceeding with B's first usable flow. No A/C approval is claimed.
@@ -7,10 +14,10 @@
 - B checkpoint verification: initial 21-check SQLite checkpoint retained; later 43-test checkpoint passed on native PostgreSQL 17.10 (39 passed/four skips on SQLite), plus 20 browser groups. Actual Docker Web/PostgreSQL 17.11 also passed nine build/runtime/browser/recovery/persistence groups with Linux Python 3.12.15. Those component checks did not exercise real A/C integration.
 - Recorded: 2026-10-23, Europe/London. This is a current implementation choice, not recovered historical rationale.
 - Proposed/implemented by: assistant. Requester: role B confirmed, identifying name unconfirmed.
-- Authorization: requester approved the detailed design and then said "可以，通过，继续" after the first-flow execution order was explained.
+- Authorization: the requester approved the detailed design in chat, and then approved the order of work for the first flow.
 - Sources: [B outline](../planning/B_DESIGN_OUTLINE.md), [contract](../architecture/B_DATA_AND_API_CONTRACT.md), unchanged [engineering package](../PL2_Engineering_Package_v2.1.xlsx), existing Python extractor and [implementation session](../memory/sessions/2026-10-23-b-review-implementation.md).
 
-Current implementation mapping, 2026-10-29: B is integrated in `develop` at `8cde777`; C injects the real task/coverage service and stores A's real analysis results through B. The later NVIDIA/Qwen run completed 20/20 units with context 16384. Real answering, full-system backup and complete PoC acceptance remain open. See the [runtime guide](../runbooks/C_RUNTIME.md) and [acceptance plan](../validation/ACCEPTANCE.md). The historical rationale and Proposed team-integration status below are retained.
+Current implementation mapping, 2026-10-29: B is integrated in `develop` at `8cde777`; C injects the real task/coverage service and stores A's real analysis results through B. The later NVIDIA/Qwen run completed 20/20 units with context 16384. At that time, real answering, full-system backup and complete PoC acceptance were open. Update, 2026-12-15: real answering works ([ADR-0008](ADR-0008-local-model-checked-answers.md)) and the acceptance result is recorded; the backup still excludes the task tables (OF-21). See the [runtime guide](../runbooks/C_RUNTIME.md) and [acceptance plan](../validation/ACCEPTANCE.md). The historical rationale and Proposed team-integration status below are retained.
 
 ## Context and traceability
 
@@ -25,6 +32,18 @@ Trace: FR-04/FR-05/NFR-01/NFR-02/NFR-04/NFR-05 and C-02 -> R-04/R-05/R-09 -> VIE
 | Browser-only state | Smallest visual prototype | Cannot supply shared durable server-side records or transactional review history |
 | Python Web/API, relational storage, ordinary HTML/CSS/JS | Shares project language, keeps one server/codebase, supports explicit transactional services and a build-free UI | Selected for this B slice; database/schema/identity still need integration review |
 | Separate frontend framework/build and API | More frontend tooling | Adds a second build/dependency surface before this small review flow needs it; revisit for demonstrated complexity |
+
+## Human approval before history
+
+Added on 2026-12-15. The rule comes from FR-04 and has been in the code since the first version. Its reasons were not written in this record before.
+
+| Option | Benefits | Costs and risks |
+| --- | --- | --- |
+| **A person approves each proposal (chosen)** | Only confirmed decisions enter the history; the original AI proposal stays visible next to the human version | Review takes time, and the history is empty until someone reviews |
+| Automatic approval | No review work | AI errors would become project history |
+| Automatic approval above a confidence score | Less review work | We have not measured decision quality, so no score can be trusted yet |
+
+Reconsider this rule when the quality of the proposals has been measured.
 
 ## Implementation choice and boundaries
 

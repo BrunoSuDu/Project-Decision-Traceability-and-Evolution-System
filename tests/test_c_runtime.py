@@ -467,6 +467,156 @@ class RuntimeTests(unittest.TestCase):
         self.assertTrue(self.fresh(beat))
         self.assertFalse(any(t.name == "worker-heartbeat" and t.is_alive() for t in threading.enumerate()))
 
+    # ---- OF-26: startup recovery across every SOURCE_CONFIG_ID -------------------------
+    def test_recover_across_configurations_fences_stale_writes_and_preserves_other_states(self):
+        import io
+        from task_runtime.logging_setup import clear_log_context, configure_logging
+        from task_runtime.metrics import Exporter
+        from tests.test_metrics import parse as parse_metrics
+
+        cfg_a = replace(self.config, config_reference="config-a")
+        cfg_b = replace(self.config, config_reference="config-b")
+        cfg_q = replace(self.config, config_reference="config-queued")
+        svc_a = RuntimeTaskService(self.engine, cfg_a)
+        svc_b = RuntimeTaskService(self.engine, cfg_b)
+        svc_q = RuntimeTaskService(self.engine, cfg_q)
+
+        # Create a Completed task and a Failed task under config-a so we prove they stay untouched.
+        done_id = svc_a.sync(SyncInput(mutation_id="a-done", configuration_reference="config-a"))["task_id"]
+        wrk_a_done = Worker(self.engine, cfg_a, CountingProvider())
+        self.assertEqual(wrk_a_done.run_once(), "Completed")
+        done_before = svc_a.detail(done_id)
+
+        fail_id = svc_a.sync(SyncInput(mutation_id="a-fail", configuration_reference="config-a"))["task_id"]
+        wrk_a_fail = Worker(self.engine, replace(cfg_a, max_diff_lines=150),
+                            CountingProvider(fail_messages={"feat: add the app entry point"}))
+        with self.assertLogs("task_runtime.worker", level="WARNING"):
+            self.assertEqual(wrk_a_fail.run_once(), "Failed")
+        fail_before = svc_a.detail(fail_id)
+
+        # Now start a Running task under config-a (using a changed setting so sync queues it).
+        cfg_a_run = replace(cfg_a, max_diff_lines=120)
+        svc_a_run = RuntimeTaskService(self.engine, cfg_a_run)
+        wrk_a_run = Worker(self.engine, cfg_a_run, CountingProvider())
+        run_id = svc_a_run.sync(SyncInput(mutation_id="a-run", configuration_reference="config-a"))["task_id"]
+        claimed_id, old_fence, old_attempt = wrk_a_run.claim()
+        self.assertEqual(claimed_id, run_id)
+        with self.service.sessions() as session:
+            before_row = session.get(Task, run_id)
+            version_before, fence_before = before_row.version, before_row.fence
+
+        # Also leave a Queued task under another configuration (config-queued); it must stay Queued.
+        queued_id = svc_q.sync(SyncInput(mutation_id="q-1", configuration_reference="config-queued"))["task_id"]
+
+        # Start a worker with config-b and capture JSON logs during recovery.
+        wrk_b = Worker(self.engine, cfg_b, CountingProvider())
+        root = logging.getLogger()
+        saved_handlers, saved_level = list(root.handlers), root.level
+        stream = io.StringIO()
+        try:
+            clear_log_context()
+            configure_logging("json", "INFO", stream=stream)
+            recovered = wrk_b.recover()
+        finally:
+            clear_log_context()
+            root.handlers[:] = saved_handlers
+            root.setLevel(saved_level)
+
+        # 1. Config-a's Running task is now Failed with INTERRUPTED, attempt Failed, version & fence +1.
+        self.assertEqual(recovered, [run_id])
+        with self.service.sessions() as session:
+            after_row = session.get(Task, run_id)
+            self.assertEqual(after_row.state, "Failed")
+            self.assertEqual(after_row.error, INTERRUPTED)
+            self.assertEqual(after_row.version, version_before + 1)
+            self.assertEqual(after_row.fence, fence_before + 1)
+            attempt_row = session.get(TaskAttempt, (run_id, old_attempt))
+            self.assertEqual((attempt_row.state, attempt_row.error), ("Failed", INTERRUPTED))
+
+        # Structured log records tasks_recovered under config-a (the task's own config_reference).
+        entries = [json.loads(line) for line in stream.getvalue().splitlines() if line.strip()]
+        rec_logs = [e for e in entries if e["event"] == "tasks_recovered"]
+        self.assertEqual(len(rec_logs), 1)
+        self.assertEqual(rec_logs[0]["config_reference"], "config-a")
+        self.assertEqual(rec_logs[0]["task_id"], run_id)
+        self.assertEqual(rec_logs[0]["recovered_count"], 1)
+
+        # 2. Old worker's late write is rejected by the fence and creates no extra AnalysisRun.
+        runs_before_stale = self.count(AnalysisRun)
+        with self.assertRaises(StaleAttempt):
+            with wrk_a_run.sessions.begin() as session:
+                wrk_a_run._owned(session, run_id, old_fence)
+        self.assertEqual(wrk_a_run.execute(run_id, old_fence, old_attempt), "Stale")
+        self.assertEqual(self.count(AnalysisRun), runs_before_stale)
+
+        # 3. Config-b's own new task runs to Completed normally.
+        b_id = svc_b.sync(SyncInput(mutation_id="b-1", configuration_reference="config-b"))["task_id"]
+        self.assertEqual(wrk_b.run_once(), "Completed")
+        self.assertEqual(svc_b.detail(b_id)["state"], "Completed")
+
+        # 5 & 6. Queued, Completed and prior Failed tasks of other configs were untouched.
+        self.assertEqual(svc_q.detail(queued_id)["state"], "Queued")
+        self.assertEqual(svc_a.detail(done_id), done_before)
+        self.assertEqual(svc_a.detail(fail_id), fail_before)
+
+        # 7. Metrics count the recovered attempt as interrupted and show 0 Running for config-a.
+        exporter = Exporter(self.url, "config-b")
+        self.addCleanup(exporter.engine.dispose)
+        samples = parse_metrics(exporter.render())
+        self.assertEqual(samples[("iacd_tasks", (("config_reference", "config-a"), ("state", "Running")))], 0)
+        self.assertEqual(samples[("iacd_tasks", (("config_reference", "config-a"), ("state", "Failed")))], 2)
+        self.assertEqual(samples[("iacd_task_attempts_finished_total", (("result", "interrupted"),))], 1)
+
+        # 4. Switching back to config-a shows the failed task and Retry completes without duplicates.
+        failed_detail = svc_a_run.detail(run_id)
+        self.assertEqual((failed_detail["state"], failed_detail["error"]), ("Failed", INTERRUPTED))
+        retried = svc_a_run.retry(run_id, RetryInput(mutation_id="a-retry", expected_version=failed_detail["version"]))
+        self.assertEqual(retried["outcome"], "queued")
+        runs_before_retry = self.count(AnalysisRun)
+        self.assertEqual(wrk_a_run.run_once(), "Completed")
+        self.assertEqual(svc_a_run.detail(run_id)["state"], "Completed")
+        # Same commits under max_diff_lines=120 produce 3 new runs (no duplicates for run_id).
+        self.assertEqual(self.count(AnalysisRun), runs_before_retry + 3)
+        self.assertEqual(self.count(TaskUnit, TaskUnit.task_id == run_id, TaskUnit.state == "completed"), 3)
+
+    def test_recover_groups_logs_by_each_tasks_own_config_reference(self):
+        import io
+        from task_runtime.logging_setup import clear_log_context, configure_logging
+
+        cfg_one = replace(self.config, config_reference="cfg-one")
+        cfg_two = replace(self.config, config_reference="cfg-two")
+        cfg_three = replace(self.config, config_reference="cfg-three")
+        svc_one = RuntimeTaskService(self.engine, cfg_one)
+        svc_two = RuntimeTaskService(self.engine, cfg_two)
+
+        id_one = svc_one.sync(SyncInput(mutation_id="g-1", configuration_reference="cfg-one"))["task_id"]
+        id_two = svc_two.sync(SyncInput(mutation_id="g-2", configuration_reference="cfg-two"))["task_id"]
+        self.assertEqual(Worker(self.engine, cfg_one, CountingProvider()).claim()[0], id_one)
+        self.assertEqual(Worker(self.engine, cfg_two, CountingProvider()).claim()[0], id_two)
+
+        wrk_three = Worker(self.engine, cfg_three, CountingProvider())
+        wrk_three.stopping = True
+        root = logging.getLogger()
+        saved_handlers, saved_level = list(root.handlers), root.level
+        stream = io.StringIO()
+        try:
+            clear_log_context()
+            configure_logging("json", "INFO", stream=stream)
+            wrk_three.run_forever()
+        finally:
+            clear_log_context()
+            root.handlers[:] = saved_handlers
+            root.setLevel(saved_level)
+
+        entries = [json.loads(line) for line in stream.getvalue().splitlines() if line.strip()]
+        rec_logs = {e["config_reference"]: e for e in entries if e["event"] == "tasks_recovered"}
+        self.assertEqual(set(rec_logs), {"cfg-one", "cfg-two"})
+        self.assertEqual(rec_logs["cfg-one"]["task_id"], id_one)
+        self.assertEqual(rec_logs["cfg-two"]["task_id"], id_two)
+        # Worker startup log still reports cfg-three (outer log context restored cleanly).
+        started = next(e for e in entries if e["event"] == "worker_started")
+        self.assertEqual(started["config_reference"], "cfg-three")
+
 
 class ConfigurationTests(unittest.TestCase):
     """NFR-06: the same code runs with two supported configurations, set outside the code."""

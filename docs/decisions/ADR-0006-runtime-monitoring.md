@@ -1,16 +1,23 @@
 # ADR-0006: Runtime monitoring with Prometheus and Grafana
 
+## Summary, 2026-12-15
+
+- **Decision:** a separate process reads the state of the system. Prometheus stores it and Grafana shows it on one dashboard.
+- **Why:** the teacher asked how we know the running state. The dashboard works even when the Web/API or the worker is down.
+- **Cost:** three more containers. During a long model call, the worker looks the same as a stopped one.
+- **Current state:** implemented in `develop` at 878a3a0 for Docker Compose only. There are no alerts. Team acceptance is pending. The sections below are the original record, with outdated points corrected.
+
 ## Record and provenance
 
 - Record status: Proposed; team acceptance pending.
-- Implementation: working tree of `feat/runtime-metrics` from develop 8d9520a, uncommitted when recorded.
+- Implementation: recorded on branch `feat/runtime-metrics` before its commit; merged into `develop` on 2026-12-15 (PR #13).
 - Verification: unit tests and one Compose run on one Windows machine, 2026-12-15; see Validation.
 - Recorded at: 2026-12-15, Europe/London.
 - Decision occurred at: 2026-12-15.
 - Proposed by: Claude Code (Opus 5.5), at the requester's direction.
 - Accepted/rejected by and when: Pending.
 - Original sources: the requester relayed in chat, without an exact quotation, that the course teacher said the team needs to know the running state of the system and could use something like Grafana. The supplied final defence guidelines ask for "Results & System Observability" in the live demonstration.
-- Number: ADR-0004 (Kubernetes) and ADR-0005 (task-linked logs) are on other branches that are not merged into develop.
+- Number: ADR-0004 (Kubernetes) and ADR-0005 (task-linked logs) were on other branches when this was recorded; all are now in `develop`.
 
 ## Context and traceability
 
@@ -26,7 +33,7 @@
 | Separate read-only exporter over the database, with Prometheus and Grafana (chosen) | No change to Web or worker; still reports when either is down; numbers survive restarts; no new Python dependency | Three more containers; unit durations are derived from completion times; a worker in a long model call looks the same as a stopped one until the unit ends | Unit tests |
 | Metrics endpoints inside Web and worker | Exact call durations and live worker state | Changes both processes; counters reset on restart; the endpoint disappears with the process | Not built |
 | Status page in the existing web interface | No new products | No history over time; unavailable when the Web/API is down | Not built |
-| Logs only (ADR-0005) | Already implemented on its branch | Explains a failure after the fact, not the current state | ADR-0005 |
+| Logs only ([ADR-0005](ADR-0005-task-diagnostic-logs.md)) | Already implemented | Explains a failure after the fact, not the current state | ADR-0005 |
 
 ## Decision or proposal
 

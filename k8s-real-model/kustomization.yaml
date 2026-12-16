@@ -1,0 +1,14 @@
+# Kubernetes deployment with a real model served by Ollama outside the cluster.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: iacd
+resources:
+  - ../k8s
+configMapGenerator:
+  - name: iacd-config
+    behavior: merge
+    literals:
+      - ANALYZER_PROVIDER=ollama
+      - ANALYZER_OLLAMA_URL=http://host.minikube.internal:11435
+      - ANALYZER_NUM_CTX=16384
+      - SOURCE_CONFIG_ID=k8s-real-model

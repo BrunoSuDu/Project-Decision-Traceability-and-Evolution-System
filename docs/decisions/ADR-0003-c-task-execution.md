@@ -1,5 +1,12 @@
 # ADR-0003: Database-backed tasks with one fenced serial worker
 
+## Summary, 2026-12-15
+
+- **Decision:** tasks are stored in PostgreSQL, and one worker does one task at a time. After an interruption, a person starts the Retry.
+- **Why:** a result and its progress are saved together, so a crash does not lose or duplicate decisions. No extra queue system is needed.
+- **Cost:** no parallel analysis. The worker must ask the database for new work.
+- **Current state:** implemented in `develop` at 878a3a0; 38 of 38 counted interruptions recovered without duplicates. Team acceptance is pending. The sections below are the original record, with outdated points corrected.
+
 ## Record and provenance
 
 - Record status: Proposed by member C; team acceptance pending.
@@ -39,7 +46,7 @@ AI analysis of a change set takes seconds to minutes and can fail. Reviewers mus
 
 Throughput is one unit at a time. Revisit if the demo needs parallel analysis, multiple hosts or many repositories (FR-10 is Not Now). A heartbeat-based lease would allow automatic takeover without a restart.
 
-Retry currently freezes the old manifest/keys but uses the running worker's provider. Keep analysis settings unchanged for retries; use a new configuration reference after changing context/model. Full-system backup must include C's separate runtime tables; B's existing archive does not. Polling reads a local branch and does not fetch GitHub. These implementation limits remain open rather than being silently treated as completed design guarantees.
+Retry uses the plan and settings of the failed task. After a change of settings, use Sync: it creates a new task, and a new configuration reference is not needed. (Corrected on 2026-12-15; the earlier text asked for a new reference. See the update at the end.) Full-system backup must include C's separate runtime tables; B's existing archive does not. Polling reads a local branch and does not fetch GitHub. These implementation limits remain open rather than being silently treated as completed design guarantees.
 
 ## Validation
 

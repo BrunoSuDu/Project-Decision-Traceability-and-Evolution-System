@@ -125,3 +125,14 @@ Recorded on `fix/answer-generation`.
 | ID | Finding | Status | Next evidence / owner |
 | --- | --- | --- | --- |
 | OF-38 | Questions returned 503 with `qwen3.5:4b-q4_K_M`: the model used the whole 1500-token output limit for thinking in 4 of 4 trials, so no answer was produced. All unit tests passed because they use a fake provider | Fixed in the working tree: no thinking, claims before status in the schema, then a second model call that checks every claim (`a-answer-prompts-v5`). Answers can still be wrong: 13 of 16 development questions were answered as expected, 1 was invented and 2 were mostly off topic | A (owner of the module) reviews the change; a labelled question set is needed before any accuracy claim |
+
+## Status updates after the final integration, 2026-12-15 (Europe/London)
+
+Recorded on `docs/final-acceptance` from `develop` at 878a3a0. The earlier entries are unchanged.
+
+| ID | New status | Evidence / what remains |
+| --- | --- | --- |
+| C-OF-01a, OF-28 | AC-17 passed with Docker Compose on a second computer | [Acceptance](../validation/ACCEPTANCE.md#ac-17-setup-on-another-members-computer). Kubernetes was not reproduced by another member |
+| OF-32 | Closed: metrics, Prometheus and a Grafana dashboard exist | [ADR-0006](../decisions/ADR-0006-runtime-monitoring.md) |
+| OF-38 | Fixed and merged into `develop` (6713674, PR #13) | [ADR-0008](../decisions/ADR-0008-local-model-checked-answers.md). A labelled question set is still needed |
+| OF-39 | Open: ADR-0001 to ADR-0008 are Proposed. No acceptance by the three members is recorded | Each member confirms personally; then record names and date in the ADRs |

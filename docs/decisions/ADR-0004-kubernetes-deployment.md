@@ -1,9 +1,16 @@
 # ADR-0004: Kubernetes (minikube) deployment alongside Docker Compose
 
+## Summary, 2026-12-15
+
+- **Decision:** Docker Compose stays the main deployment. Kubernetes (minikube) is a second deployment of the same system.
+- **Why:** Kubernetes restarts failed parts automatically, keeps the data when the database pod is replaced, and takes its settings from outside the code. This supports NFR-01, NFR-03 and NFR-06.
+- **Cost:** two sets of deployment files. The real model does not work from Kubernetes yet (OF-27).
+- **Current state:** implemented in `develop` at 878a3a0; tested on 5 December on one computer with a scripted model. Another member has not run it. Team acceptance is pending. The sections below are the original record, with outdated points corrected.
+
 ## Record and provenance
 
 - Record status: Proposed. Team acceptance pending.
-- Implementation: `k8s/` (kustomize manifests and two helper scripts), the worker heartbeat in `task_runtime/worker.py`, `task_runtime/config.py` and `task_runtime/__main__.py`, six tests in `tests/test_c_runtime.py`, and `.gitattributes`. Working tree of branch `feat/k8s-deployment` from develop 8d9520a, uncommitted when this was recorded.
+- Implementation: `k8s/` (kustomize manifests and two helper scripts), the worker heartbeat in `task_runtime/worker.py`, `task_runtime/config.py` and `task_runtime/__main__.py`, six tests in `tests/test_c_runtime.py`, and `.gitattributes`. Recorded on branch `feat/k8s-deployment` before its commit; merged into `develop` on 2026-12-15 (PR #13).
 - Verification: minikube v1.39.0 (docker driver, Kubernetes v1.37.0, containerd) on the requester's Windows 11 PC, scripted provider, public sample source. Results under [Validation](#validation).
 - Revised the same day after an independent AI review; the review, the changes and their re-verification are under [Review and revision](#review-and-revision-2026-12-05), followed by a second review the same day and a [third](#third-review-2026-12-06) on 2026-12-06.
 - Recorded at: 2026-12-05, Europe/London.
@@ -13,7 +20,7 @@
 
 ## Context and traceability
 
-No requirement asks for Kubernetes, and Compose already starts the three parts on one host. The course warns against adopting a platform because it is fashionable, so this record names the needs the deployment serves and what it costs.
+Compose already starts the three parts on one host. This record names the needs that the Kubernetes deployment also serves, and what it costs.
 
 - **NFR-07 / R-11 / TN-08 (SC-08)**: start Web/API, one worker and an independent database consistently on one host from documented instructions. Here one command, `kubectl apply -k k8s`, creates all of them, and the manifests state the desired state rather than a sequence of steps.
 - **NFR-01 / R-05**: records survive restarts. PostgreSQL keeps its data on a PersistentVolumeClaim, and recreating the database pod keeps the data.

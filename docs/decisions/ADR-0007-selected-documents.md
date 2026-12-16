@@ -1,9 +1,16 @@
 # ADR-0007: Explicitly selected versioned documents (`SOURCE_DOCUMENTS`)
 
+## Summary, 2026-12-15
+
+- **Decision:** besides commits, the system can import text documents from the repository. A person lists each document by hand.
+- **Why:** many reasons are written in documents and not in commits. A fixed list keeps AI-written notes out of the evidence.
+- **Cost:** the list needs manual care. When a document changes, similar decisions can be proposed again.
+- **Current state:** implemented in `develop` at 878a3a0; tested with the real model on a small sample. Exports of discussions are not supported (FR-01 is partly satisfied). Team acceptance is pending. The sections below are the original record, with outdated points corrected.
+
 ## Record and provenance
 
 - Record status: Proposed; team acceptance pending.
-- Implementation: `pipeline/extract_documents.py` (new), `pipeline/build_units.py`, `pipeline/analyze_units.py`, `task_runtime/config.py`, `task_runtime/pipeline_bridge.py`, `task_runtime/logging_setup.py`, `task_runtime/worker.py`, `task_runtime/service.py`, `review_app/static/app.js`, `compose.poc.yaml`, `.env.example`, `k8s/config.env`, and `tests/test_documents.py` (new). Working tree of local branch `feat/document-import` based on `integration/final-demo` (`ba95d31`), uncommitted when recorded.
+- Implementation: `pipeline/extract_documents.py` (new), `pipeline/build_units.py`, `pipeline/analyze_units.py`, `task_runtime/config.py`, `task_runtime/pipeline_bridge.py`, `task_runtime/logging_setup.py`, `task_runtime/worker.py`, `task_runtime/service.py`, `review_app/static/app.js`, `compose.poc.yaml`, `.env.example`, `k8s/config.env`, and `tests/test_documents.py` (new). Recorded on branch `feat/document-import` before its commit; merged into `develop` on 2026-12-15 (PR #13).
 - Verification: commit-unit regression check on `demo-source` (`8d9520a`), 18 new unit/end-to-end tests (`tests/test_documents.py`), full suite on SQLite (161 run, 157 passed, 4 skipped) and disposable PostgreSQL 17.10 (161/161 passed), 57/57 standard-library-only pipeline tests, `node --check review_app/static/app.js`, and one Docker Compose + Ollama (`qwen3.5:4b-q4_K_M`, `num_ctx=16384`) real-model check on a disposable 3-commit fixture repository (`iacd-docs`).
 - Recorded at: 2026-12-15, Europe/London.
 - Decision occurred at: 2026-12-15.

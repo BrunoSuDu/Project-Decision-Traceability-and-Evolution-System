@@ -1,6 +1,6 @@
 # C runtime: Web/API + worker + PostgreSQL
 
-Owner: member C. Implementation baseline: integrated `develop` at `8cde777` (PR #8); operation reviewed 2026-10-29. Use this guide for the real A+B+C application. Standalone B demos and A JSON exports have separate entry points in [local operation](LOCAL_RUN.md).
+Owner: member C. Implementation baseline: `develop` at `878a3a0` (PR #13); reviewed 2026-12-15. On that day the documented start also worked from a fresh clone on a second computer ([AC-17](../validation/ACCEPTANCE.md#ac-17-setup-on-another-members-computer)). Use this guide for the real A+B+C application. Standalone B demos and A JSON exports have separate entry points in [local operation](LOCAL_RUN.md).
 
 ## What runs
 
@@ -192,9 +192,7 @@ Task states are `Queued -> Running -> Completed | Failed`. Completed units commi
 | Source path/ref unavailable | Observation/task exposes an error instead of claiming current coverage |
 | Database unavailable | Worker loop retries; the Web/API reports storage unavailable |
 
-The current worker heartbeat is refreshed between outer-loop iterations, not during a whole analysis task. A long task can therefore exceed the healthcheck's 120-second age limit while still processing. Inspect task progress and logs as well as container health; the `unhealthy` label does not itself mark the task Failed. Improving heartbeat coverage remains implementation work.
-
-Update, 2026-12-05, on `feat/k8s-deployment` (uncommitted when recorded): the worker now also refreshes the heartbeat before each unit and, from a background thread, during a model call for at most `ANALYZER_TIMEOUT` plus 60 s (A-OF-13a/A-OF-13b, [ADR-0004](../decisions/ADR-0004-kubernetes-deployment.md)). A long real-model task should therefore stay `healthy`; this has not yet been re-run with a real model under Compose.
+The worker refreshes its heartbeat between tasks, before each unit and during a model call, for at most `ANALYZER_TIMEOUT` plus 60 s (A-OF-13a/A-OF-13b, [ADR-0004](../decisions/ADR-0004-kubernetes-deployment.md)). A long model call should therefore stay `healthy`. No heartbeat is written while a task plan is made, so a large history can still show `unhealthy` (OF-30). Check task progress and logs as well; the `unhealthy` label does not itself mark the task Failed.
 
 ### Context changes after a failure
 
@@ -220,9 +218,11 @@ python -m task_runtime status              # tasks and coverage as JSON
 
 C's historical scripted checks cover task lifecycle, idempotency, shared transactions, interruption/retry and persistence, with native and Docker observations. See the preserved [native evidence](../validation/evidence/2026-10-28-c-runtime-e2e.txt), [Docker evidence](../validation/evidence/2026-10-28-c-docker-run.txt) and [acceptance plan](../validation/ACCEPTANCE.md). Their source revisions, synthetic inputs and environments remain distinct from the real-model run.
 
-The later real run used this project's local `develop` at `8cde777`, PostgreSQL 17, Docker NVIDIA, `qwen3.5:4b-q4_K_M`, `a-prompts-v1.1` / `a-analyser-0.2` and context 16384. All 20 units completed, producing 24 candidates. The 6 candidates retained from the earlier 8192 failure explain the 30-item Inbox observed afterwards. This is execution/storage coverage, not a formal accuracy score or proof that every real-data review/recovery scenario passed.
+The real run of 2026-10-28 used this project's local `develop` at `8cde777`, PostgreSQL 17, Docker NVIDIA, `qwen3.5:4b-q4_K_M`, `a-prompts-v1.1` / `a-analyser-0.2` and context 16384. All 20 units completed, producing 24 candidates. The 6 candidates retained from the earlier 8192 failure explain the 30-item Inbox observed afterwards. This is execution/storage coverage, not a formal accuracy score or proof that every real-data review/recovery scenario passed.
 
-Remaining limits include one host/worker, JSON-frozen plans intended for small histories, no automatic remote fetch, global pending-review counts across configurations, incomplete full-system backup and real answering, and misleading UI wording for scripted tasks that says no real worker ran. Candidate quality still needs work: source quotations can exist without explaining a reason, proposals/open issues can be overstated as adopted decisions, and administrative/merge changes can create noisy duplicates. Group/source timestamps are not verified decision dates. Overall PoC acceptance and team approval of the proposed ADRs remain separate.
+The final version was tested with the real model on 2026-12-15, on two computers. See the [final acceptance status](../validation/ACCEPTANCE.md#final-acceptance-status-2026-12-15-europelondon).
+
+Remaining limits include one host and one worker, plans intended for small histories (OF-36), no automatic remote fetch with Compose, global pending-review counts across configurations, and a backup that does not include the task tables (OF-21). Answers work with the real model but can be wrong ([ADR-0008](../decisions/ADR-0008-local-model-checked-answers.md)). Candidate quality still needs work: source quotations can exist without explaining a reason, proposals/open issues can be overstated as adopted decisions, and administrative/merge changes can create noisy duplicates. Group/source timestamps are not verified decision dates. Team approval of the proposed ADRs is still pending.
 
 Developer checks use `python -B -m unittest tests.test_c_runtime -v` or the full suite in [local operation](LOCAL_RUN.md); their results have the environment/revision scope recorded in the acceptance plan.
 

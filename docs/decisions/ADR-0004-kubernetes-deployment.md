@@ -1,11 +1,11 @@
 # ADR-0004: Kubernetes (minikube) deployment alongside Docker Compose
 
-## Summary, 2026-12-15
+## Summary, 2026-12-16
 
 - **Decision:** Docker Compose stays the main deployment. Kubernetes (minikube) is a second deployment of the same system.
 - **Why:** Kubernetes restarts failed parts automatically, keeps the data when the database pod is replaced, and takes its settings from outside the code. This supports NFR-01, NFR-03 and NFR-06.
-- **Cost:** two sets of deployment files. The real model does not work from Kubernetes yet (OF-27).
-- **Current state:** implemented in `develop` at 878a3a0; tested on 5 December on one computer with a scripted model. Another member has not run it. Team acceptance is pending. The sections below are the original record, with outdated points corrected.
+- **Cost:** two sets of deployment files. The real model runs in an Ollama container outside the cluster, so it must be started and stopped separately.
+- **Current state:** the deployment was tested on 5 December with a scripted model and on 16 December with the real model, both on the same Windows computer. The default `k8s/` files still use the scripted model; `k8s-real-model/` connects the real one. Another member has not run it. Team acceptance is pending. The sections below are the original record, with outdated points corrected.
 
 ## Record and provenance
 
@@ -29,7 +29,7 @@ Compose already starts the three parts on one host. This record names the needs 
 - **C-02**: the worker mounts the source read-only. Only the two Git sync containers can write the pod-local copy, and none of them pushes.
 - Views: VIEW-DEP (one host: Web/API, single worker, independent database). Minikube is a single-node cluster on one host, so the view still holds.
 
-Established: the deployment runs and the checks under Validation passed on one machine with a public sample repository and the scripted provider. Unknown: behaviour with the private project repository and a token, with a real model, on another member's machine (AC-17), and under any multi-node cluster.
+Established: the deployment runs and the checks under Validation passed on one machine, first with a public sample repository and the scripted provider, then with a small local sample repository and the real model ([update](#update-2026-12-16-europelondon-real-model-served-outside-the-cluster)). Unknown: behaviour with the private project repository and a token, on another member's machine, on a Linux host with the real model, and under any multi-node cluster.
 
 ## Alternatives
 
@@ -44,7 +44,7 @@ Established: the deployment runs and the checks under Validation passed on one m
 
 ## Decision or proposal
 
-Compose stays the primary deployment for real-model runs. Kubernetes is a second deployment of the same image until a model is reachable from the cluster (OF-27) and the private repository and another member's reproduction have been run (OF-28).
+Compose stays the primary deployment. Kubernetes is a second deployment of the same image. It can use the real model (OF-27), but the private repository and another member's reproduction have not been run there (OF-28).
 
 1. **Layout**: namespace `iacd`. `kubectl apply -k k8s` builds a ConfigMap from `config.env`, a Secret from `secrets.env` (git-ignored) and a ConfigMap holding the two helper scripts. Their names carry a content hash, so changing a setting rolls the pods.
 2. **Database**: a StatefulSet with one `postgres:17` pod, a 2 GiB PersistentVolumeClaim and a headless Service `db`. The password comes from the Secret.
@@ -55,19 +55,19 @@ Compose stays the primary deployment for real-model runs. Kubernetes is a second
 7. **Access**: the Web Service is ClusterIP only, reached with `kubectl port-forward`. There is no Ingress or NodePort, because the application has only the declared demo identity and accepts the Host names `localhost`/`127.0.0.1`.
 8. **Hardening**: application containers run as UID 10001 with a read-only root filesystem, no privilege escalation, all capabilities dropped and the RuntimeDefault seccomp profile. No pod mounts a service-account token, because nothing calls the Kubernetes API. Every container, init containers included, has memory limits, and every `emptyDir` has a size limit. PostgreSQL keeps the official image's user handling, with the RuntimeDefault seccomp profile, and its probes use TCP (`-h 127.0.0.1`), so the temporary server during first initialisation is not reported ready.
 9. **Images**: `iacd-runtime:k8s` is built locally from `runtime.Dockerfile` and copied into the cluster with `minikube image load`; there is no registry. The tag differs from Compose's `iacd-runtime:local`, so a cluster build never replaces the image Compose runs.
-10. **Model**: no Ollama runs in the cluster, and `ANALYZER_PROVIDER=scripted` is the default (see Consequences).
+10. **Model**: no Ollama runs in the cluster, and `ANALYZER_PROVIDER=scripted` is the default in `k8s/`. The `k8s-real-model/` overlay uses an Ollama container outside the cluster (see Consequences).
 
 ## Consequences and revisit conditions
 
 - Two deployments must be kept in step: a new setting or service needs adding to both `compose.poc.yaml` and `k8s/`.
-- Reaching a model is not solved. Ollama on the host was not reachable from the pods during this session, and an in-cluster Ollama needs GPU passthrough through the minikube docker driver. `ANALYZER_OLLAMA_URL` defaults to an `ollama` Service that does not exist yet. Revisit before any real-model run in Kubernetes.
-- Changing `SOURCE_CONFIG_ID` rolls the worker; a task still Running under the old configuration stays Running, because startup recovery only covers the current configuration (OF-26). This exists under Compose too, but configuration changes are routine here.
-- The data lives on the minikube node's disk; `minikube delete` or `kubectl delete namespace iacd` destroys it. There is one database pod and no backup (C-OF-02, OF-21).
+- The model stays outside the cluster, because an in-cluster Ollama needs GPU passthrough through the minikube docker driver. The `k8s-real-model/` overlay reaches it at `host.minikube.internal:11435`, so analysis and questions stop when that container stops; browsing continues. With the default `k8s/` files, `ANALYZER_OLLAMA_URL` names an `ollama` Service that does not exist, which has no effect on the scripted provider.
+- Changing `SOURCE_CONFIG_ID` rolls the worker; a task still Running under the old configuration is marked Failed when the new worker starts, so a person can retry it after switching back (OF-26). This is safe only while one worker uses the database.
+- The data lives on the minikube node's disk; `minikube delete` or `kubectl delete namespace iacd` destroys it. There is one database pod and no backup procedure for it: `scripts/full_backup.py` works only with Compose.
 - A worker stuck outside a model call is restarted about four to four and a half minutes later: the probe fails after three to three and a half minutes, and a stuck process does not act on SIGTERM, so the 60 s grace period follows. PostgreSQL and Git calls in B's and A's modules have no timeouts of their own (OF-29), so under Kubernetes this restart is their only bound; under Compose nothing restarts an unhealthy worker.
 - A force-pushed source branch is followed (the sidecar logs a warning), and its rewritten commits are analysed as new units, so candidates for the old commits stay alongside new ones.
-- Each worker pod re-clones the branch, and a task freezes its plan (reads every commit and diff of the branch) before the first per-unit heartbeat. Both are quick for the small demonstration source (this project's `develop` is under 1 MiB as a bare clone). For a large history, freezing could outlast the liveness limit and be restarted repeatedly; that would need a heartbeat during extraction or a longer limit.
+- Each worker pod re-clones the branch. The first task reads every commit and diff; later tasks read only the new commits, because the last plan is kept in PostgreSQL and survives a new pod (OF-36). The heartbeat is refreshed after each commit read, so a long first read does not trip the liveness limit (OF-30); one single commit that takes longer than the limit still would.
 - `kubectl apply -k` leaves superseded generated ConfigMaps behind; they are unused and are removed with the namespace.
-- Revisit if a real model must run in the cluster, if more than one source is needed (FR-10, Not Now), if the application is exposed beyond localhost (needs authentication, Ingress and TLS), or when observability (TN-09) adds metrics endpoints.
+- Revisit if the model itself must run in the cluster, if more than one source is needed (FR-10, Not Now), if the application is exposed beyond localhost (needs authentication, Ingress and TLS), or when observability (TN-09) adds metrics endpoints.
 
 ## Validation
 
@@ -80,7 +80,7 @@ Compose stays the primary deployment for real-model runs. Kubernetes is a second
   - A deleted Web pod was replaced, and the Service kept answering.
   - With `ANALYZER_SCRIPTED_DELAY=150` (each unit longer than the 120 s maximum heartbeat age), after 210 s the worker had 0 restarts, a heartbeat 1.2 s old and no Unhealthy events. (A-OF-13)
   - Full unit-test suite (Windows, Python 3.10.11): 114 run, all passed, 4 PostgreSQL-only skipped. Three of them are new: a bare single-branch clone works as the source, the heartbeat is refreshed during a slow model call, and the heartbeat interval does not change the configuration digest.
-- Not run: the private project repository with a token, a real model, another member's reproduction (AC-17), Linux/macOS hosts, a multi-node cluster.
+- Not run on 2026-12-05: the private project repository with a token, a real model (run later, see the [update](#update-2026-12-16-europelondon-real-model-served-outside-the-cluster)), another member's reproduction, Linux/macOS hosts, a multi-node cluster.
 
 ## Review and revision, 2026-12-05
 

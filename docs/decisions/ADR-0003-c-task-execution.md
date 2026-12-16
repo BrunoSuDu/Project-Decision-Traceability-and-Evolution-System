@@ -1,11 +1,11 @@
 # ADR-0003: Database-backed tasks with one fenced serial worker
 
-## Summary, 2026-12-15
+## Summary, 2026-12-16
 
 - **Decision:** tasks are stored in PostgreSQL, and one worker does one task at a time. After an interruption, a person starts the Retry.
 - **Why:** a result and its progress are saved together, so a crash does not lose or duplicate decisions. No extra queue system is needed.
 - **Cost:** no parallel analysis. The worker must ask the database for new work.
-- **Current state:** implemented in `develop` at 878a3a0; 38 of 38 counted interruptions recovered without duplicates. Team acceptance is pending. The sections below are the original record, with outdated points corrected.
+- **Current state:** implemented in `develop` at 878a3a0; 38 of 38 counted interruptions recovered without duplicates. The 16 December update at the end adds three changes: an update reads only new commits, a restart recovers tasks of every configuration, and a model call that times out is tried once more. Team acceptance is pending. The sections below are the original record, with outdated points corrected.
 
 ## Record and provenance
 

@@ -46,7 +46,8 @@ POLL_INTERVAL_SECONDS=60
 | `SOURCE_EXPECTED_HEAD` | Optional expected revision prefix; empty disables pinning |
 | `ANALYZER_PROVIDER` | `ollama` calls the model; `scripted` runs the real worker with synthetic AI output |
 | `ANALYZER_MODEL`, `ANALYZER_NUM_CTX` | Model tag and requested context; the runtime default is 8192, while this example selects 16384 |
-| `ANALYZER_TIMEOUT` | Optional per-call timeout in seconds; default 300 |
+| `ANALYZER_TIMEOUT` | Optional per-call timeout in seconds; default 120 (set `600` on CPU-only hosts); operational only |
+| `ANALYZER_KEEP_ALIVE` | How long Ollama keeps the model loaded between calls; default `30m` for analysis and questions; operational only |
 | `POLL_INTERVAL_SECONDS` | `60` checks on startup and subsequently when the serial worker loop is available; `0` disables automatic detection |
 | `LOG_FORMAT` | `json` (default in `compose.poc.yaml`, one JSON object per line) or `text` (default for local CLI runs, with `key=value` context suffix); operational only |
 | `LOG_LEVEL` | `DEBUG`, `INFO` (default), `WARNING`, `ERROR` or `CRITICAL`; use `DEBUG` to see idle `unchanged`/`already_active` poll results; operational only |
@@ -73,7 +74,7 @@ docker compose -f compose.poc.yaml --profile nvidia ps
 
 `web` and `worker` both build to `iacd-runtime:local`. A concurrent `up --build` was observed to fail while exporting that same tag; `build web` followed by `up --no-build` avoids the duplicate build. Model pulling reuses an existing download. Pull before starting the worker, because enabled polling can immediately queue its first task.
 
-For CPU-only inference, use `--profile cpu` and `ollama-cpu` in the equivalent commands. CPU performance for this full history has not been established. For an explicit synthetic worker demonstration, set `ANALYZER_PROVIDER=scripted`, build `web`, then run `docker compose -f compose.poc.yaml up -d --wait --no-build` without an Ollama profile. Synthetic proposals have fixed demonstration content; they do not measure AI quality.
+For CPU-only inference, use `--profile cpu` and `ollama-cpu` in the equivalent commands, and set `ANALYZER_TIMEOUT=600` in `.env` because CPU inference is slower. CPU performance for this full history has not been established. For an explicit synthetic worker demonstration, set `ANALYZER_PROVIDER=scripted`, build `web`, then run `docker compose -f compose.poc.yaml up -d --wait --no-build` without an Ollama profile. Synthetic proposals have fixed demonstration content; they do not measure AI quality.
 
 ### Inspect the real workflow
 
@@ -135,11 +136,11 @@ When a task shows `Failed` in the Tasks page (TN-09 / SC-09), investigate it wit
    | `stage` | Processing stage: `source` (polling), `plan` (head read/extract/unit manifest), `analyse` (model work), `store` (saving results in B), `finish` (marking task complete), `recover` (startup recovery) |
    | `unit_id`, `unit_position` | Which change set failed and its 1-based position in the manifest (for example `3/12`), when the failure happened inside the unit loop |
    | `step` | Model step (`file`, `commit` or `group`) when `stage=analyse` |
-   | `error_code`, `error_type` | Machine-readable failure code (A's analysis code such as `provider_unavailable`/`input_too_large`/`invalid_output`, B's `DomainError` code, `source_error` or `unexpected`) and exception/failure class |
+   | `error_code`, `error_type` | Machine-readable failure code (A's analysis code such as `provider_unavailable`/`output_limit`/`input_too_large`/`invalid_output`, B's `DomainError` code, `source_error` or `unexpected`) and exception/failure class |
    | `message` | The same safe error string shown in `tasks.error` |
    | `exc` | Full Python traceback for `error_code=unexpected` (omitted from the Tasks UI and from expected failures) |
 
-   Preceding `model_call` lines for the same `task_id` and `unit_id` show per-step `duration_ms`, `requested_model`, `actual_model` and `outcome`. Set `LOG_LEVEL=DEBUG` to also log idle `unchanged` and `already_active` poll results.
+   Preceding `plan_frozen` lines include `commits`, `commits_read` and `commits_reused` (incremental commit extraction reuses validated commit evidence from the latest compatible `tasks.plan`, reading only new commits). Preceding `model_call` lines for the same `task_id` and `unit_id` show per-step `duration_ms`, `requested_model`, `actual_model` and `outcome`. Set `LOG_LEVEL=DEBUG` to also log idle `unchanged` and `already_active` poll results.
 
 4. **Retention limit**: Compose logs live only in Docker's local container log driver. Removing or recreating a container (`docker compose down` or recreating `worker`) discards that container's logs; there is no central log store (OF-31, [ADR-0005](../decisions/ADR-0005-task-diagnostic-logs.md)).
 
@@ -176,7 +177,31 @@ docker compose -f compose.poc.yaml --profile nvidia up -d --wait --no-build
 - `iacd-poc_poc_postgres` holds the integrated database when using the default project name. A different `-p` project has a different database volume.
 - `iacd-analysis_ollama_models` is deliberately shared with standalone A. A warning that it was created for project `iacd-analysis` means the named cache already exists; it did not prevent the observed startup.
 - Run one Ollama service against that cache at a time. Volume deletion, including `down -v`, can remove both database state and this shared model cache.
-- B's logical backup covers only B schema v2. It excludes C's tasks, attempts, manifests, receipts and observations; full-system backup/restore still needs a verified procedure including runtime configuration.
+- B's logical backup (`python -m review_app backup`) covers only B schema v2 (portable between SQLite and PostgreSQL). For full-system PostgreSQL backup and restore including C's task tables and sequences, use `scripts/full_backup.py` below.
+
+## Full database backup and restore
+
+`scripts/full_backup.py` uses only the Python standard library and runs `pg_dump` and `pg_restore` inside the Compose `db` container so every review table, runtime task table and sequence is captured as one consistent snapshot.
+
+Back up the current Compose project's database (default folder `.local/backups`):
+
+~~~powershell
+python scripts/full_backup.py backup --out .local/backups
+~~~
+
+The command prints the Compose project name and database name, writes a binary custom-format `.dump` file (refusing to overwrite existing files), immediately verifies it by restoring into a temporary database (`iacd_verify_*`) on the same PostgreSQL server and dropping that temporary database afterwards, and writes a `.json` manifest with PostgreSQL version, both schema versions, verified per-table row counts, file size and SHA-256 (no passwords or connection strings).
+
+Restore into a **new, empty** PostgreSQL database (stop `web`, `worker` and `metrics` first and start only `db`, because `web` and `worker` create tables on startup):
+
+~~~powershell
+docker compose -f compose.poc.yaml up -d --wait --no-build db
+python scripts/full_backup.py restore --in .local/backups/<backup-file>.dump
+docker compose -f compose.poc.yaml --profile nvidia up -d --wait --no-build
+~~~
+
+`restore` checks the SHA-256 manifest, refuses if `web`, `worker` or `metrics` is running, refuses if the target database's `public` schema already contains any table (there is no force-overwrite option), restores in one transaction (`--exit-on-error --single-transaction --no-owner`) and checks every table's row count against the manifest. If a backup was taken while a task was `Running`, the worker recovers it at startup as `Failed` (interrupted) for manual Retry.
+
+Keep backup files outside Git (for example under `.local/`): they contain full source diffs and review records. Back up `.env` and the source Git repository separately; neither is included in the database dump.
 
 ## Failure and retry behaviour
 
@@ -184,15 +209,16 @@ Task states are `Queued -> Running -> Completed | Failed`. Completed units commi
 
 | Situation | Behaviour / next action |
 | --- | --- |
-| Worker interrupted | Startup recovery preserves the failed attempt and invalidates late writes; Retry resumes unfinished units under unchanged settings |
-| Invalid model output, provider unavailable or overlong prompt | Task fails with an error; completed units remain available in Review |
+| Worker interrupted | Startup recovery marks leftover `Running` tasks of **every** configuration `Failed`, invalidates late writes via the bumped fence, and leaves `Queued` tasks of other configurations untouched; Retry resumes unfinished units under unchanged settings |
+| Model call timed out | The worker automatically retries a `ProviderTimeout` **once** before failing the task (unless stopping). A second timeout fails with `provider_unavailable` for manual Retry. Connection refused, HTTP errors, `output_limit` (truncated at 4096 tokens), invalid output, overlong prompts and Web Questions are not retried automatically |
+| Invalid model output, `output_limit`, provider unavailable or overlong prompt | Task fails with an error; completed units remain available in Review |
 | Same unit and requested configuration already completed | Analysis-key reuse avoids a model call and preserves human changes |
 | Sync while a task is active | `already_active`; only one queued/running task per configuration reference |
 | Latest task failed | Under unchanged settings, Sync and polling return `retry_required`; changing settings and recreating Web and worker lets polling/Sync queue a new task, while retrying the old failed task is rejected (HTTP 409) |
 | Source path/ref unavailable | Observation/task exposes an error instead of claiming current coverage |
 | Database unavailable | Worker loop retries; the Web/API reports storage unavailable |
 
-The worker refreshes its heartbeat between tasks, before each unit and during a model call, for at most `ANALYZER_TIMEOUT` plus 60 s (A-OF-13a/A-OF-13b, [ADR-0004](../decisions/ADR-0004-kubernetes-deployment.md)). A long model call should therefore stay `healthy`. No heartbeat is written while a task plan is made, so a large history can still show `unhealthy` (OF-30). Check task progress and logs as well; the `unhealthy` label does not itself mark the task Failed.
+The worker refreshes its heartbeat between tasks, after each commit read while freezing a plan (OF-30), before each unit and during a model call for at most `ANALYZER_TIMEOUT` plus 60 s (A-OF-13a/A-OF-13b, [ADR-0004](../decisions/ADR-0004-kubernetes-deployment.md)). On a Windows Docker bind mount with this repository's 49-commit history (`878a3a0`), incremental planning reduced freezing a +1 commit update from 183.0 s to 1.17 s (1 commit read, 49 reused). Check task progress and logs if `unhealthy` ever appears; the label does not itself mark the task Failed.
 
 ### Context changes after a failure
 
@@ -222,7 +248,7 @@ The real run of 2026-10-28 used this project's local `develop` at `8cde777`, Pos
 
 The final version was tested with the real model on 2026-12-15, on two computers. See the [final acceptance status](../validation/ACCEPTANCE.md#final-acceptance-status-2026-12-15-europelondon).
 
-Remaining limits include one host and one worker, plans intended for small histories (OF-36), no automatic remote fetch with Compose, global pending-review counts across configurations, and a backup that does not include the task tables (OF-21). Answers work with the real model but can be wrong ([ADR-0008](../decisions/ADR-0008-local-model-checked-answers.md)). Candidate quality still needs work: source quotations can exist without explaining a reason, proposals/open issues can be overstated as adopted decisions, and administrative/merge changes can create noisy duplicates. Group/source timestamps are not verified decision dates. Team approval of the proposed ADRs is still pending.
+Remaining limits include one host and one worker, initial full-history read on the first task or after extraction-setting changes, no automatic remote fetch with Compose, global pending-review counts across configurations, and declared demo reviewer identity without authentication. Full PostgreSQL backup/restore is now available through `scripts/full_backup.py` (keep `.env` and the source repository backed up separately). Answers work with the real model but can be wrong ([ADR-0008](../decisions/ADR-0008-local-model-checked-answers.md)). Candidate quality still needs work: source quotations can exist without explaining a reason, proposals/open issues can be overstated as adopted decisions, and administrative/merge changes can create noisy duplicates. Group/source timestamps are not verified decision dates. Team approval of the proposed ADRs is still pending.
 
 Developer checks use `python -B -m unittest tests.test_c_runtime -v` or the full suite in [local operation](LOCAL_RUN.md); their results have the environment/revision scope recorded in the acceptance plan.
 

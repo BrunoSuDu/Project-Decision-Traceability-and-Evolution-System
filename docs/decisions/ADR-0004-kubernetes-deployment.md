@@ -155,3 +155,13 @@ Re-verification, in throwaway containers only:
   - SIGTERM during the sleep: exit 0 after 2 ms; during a 5 s fetch: exit 0 after 3.5 s, when the fetch ended. As PID 1, `docker stop -t 30` took 0.7 s, exit 0.
 - Throwaway `postgres:17` with fake passwords: a wrong password made `wait-for-db` exit 1 after 2.3 s with the fixed hint, the right one exit 0 after 2.4 s; neither output contained the URL or a password.
 - Unit tests: 117 run, all passed, 4 skipped, no heartbeat warning (no module under test changed in this round).
+
+## Update, 2026-12-16 (Europe/London): real model served outside the cluster
+
+To resolve OF-27 without requiring GPU passthrough into minikube's Docker driver, a companion Kustomize overlay `k8s-real-model/` (next to `k8s/`) overrides `iacd-config` to set `ANALYZER_PROVIDER=ollama`, `ANALYZER_OLLAMA_URL=http://host.minikube.internal:11435`, `ANALYZER_NUM_CTX=16384` and `SOURCE_CONFIG_ID=k8s-real-model`. The base `k8s/` manifests keep `ANALYZER_PROVIDER=scripted` so machines without a GPU can still deploy the cluster unchanged.
+
+- **Why outside the cluster:** the local minikube Docker driver node has no GPU device, while Docker Desktop on Windows can run `ollama/ollama:0.40.3` with `--gpus all` bound strictly to `127.0.0.1:11435` and sharing the existing `iacd-analysis_ollama_models` volume. Pods inside minikube reach that loopback port through `host.minikube.internal:11435` without listening on all network interfaces or modifying the Windows firewall.
+- **Costs and limits:** operators must start and stop the external Ollama container alongside the cluster (it is not managed by `kubectl apply`); only one Ollama instance should hold the model in VRAM at a time on an 8 GiB GPU; and on Linux hosts the host-gateway address differs and has not been tested.
+- **Verification (`iacd-model` profile, Windows 11, minikube v1.39.0, Kubernetes v1.37.0, `qwen3.5:4b-q4_K_M`):** all pods Running with 0 unexpected restarts; initial 5/5 real-model analysis completed (`synthetic=false`, `actual_model=qwen3.5:4b-q4_K_M`, 69.5 s cold-start call without tripping liveness); 2 approved sample candidates supported 1 cited answer and 1 `insufficient_evidence` response; AC-08 update detection read 1 of 5 commits via W1 plan reuse; AC-13 force-deleted worker recovery completed on retry with 0 duplicates and kept W1 plan reuse working after the replacement pod re-cloned the repository; stopping Ollama kept browsing up, returned 503 for questions and failed a new task cleanly with `provider_unavailable`, then Retry succeeded once Ollama restarted.
+
+ADR status remains `Proposed` pending team acceptance (OF-39). See [K8S_RUNTIME.md](../runbooks/K8S_RUNTIME.md) and the [session](../memory/sessions/2026-12-16-runtime-gaps.md).

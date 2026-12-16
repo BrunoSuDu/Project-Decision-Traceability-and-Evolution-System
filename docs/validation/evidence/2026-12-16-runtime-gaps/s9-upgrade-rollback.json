@@ -1,0 +1,48 @@
+{
+  "recorded_at": "2026-12-16T02:44:16Z",
+  "project": "iacd-gaps-upgrade-130f77",
+  "old_image": "iacd-runtime:final",
+  "new_image": "iacd-runtime:gaps-test",
+  "schema_versions": {
+    "review": 2,
+    "runtime": 1
+  },
+  "upgrade": {
+    "poll_after_upgrade": {
+      "poll": "unchanged"
+    },
+    "first_sync_after_upgrade": {
+      "reused_units": 5,
+      "plan_frozen": {
+        "commits": 4,
+        "commits_read": 4,
+        "commits_reused": 0,
+        "duration_ms": 2865
+      }
+    },
+    "plus_1_commit_after_upgrade": {
+      "reused_units": 5,
+      "plan_frozen": {
+        "commits": 5,
+        "commits_read": 1,
+        "commits_reused": 4,
+        "duration_ms": 1691
+      }
+    },
+    "approved_edit_preserved": true
+  },
+  "rollback": {
+    "health": {
+      "status": "ok",
+      "storage_adapter": "postgresql"
+    },
+    "candidates": 6,
+    "history": 1,
+    "timeline": 1,
+    "tasks": 3,
+    "poll_after_rollback": {
+      "poll": "unchanged"
+    },
+    "approved_edit_preserved": true
+  }
+}

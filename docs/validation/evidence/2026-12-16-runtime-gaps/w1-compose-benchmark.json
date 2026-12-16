@@ -1,0 +1,62 @@
+{
+  "recorded_at": "2026-12-16T01:51:15Z",
+  "repo": "Project-Decision-Traceability-and-Evolution-System (clone of develop at 878a3a0, 49 commits -> +1 commit)",
+  "mount": "Windows Docker Desktop bind mount (:ro)",
+  "provider": "scripted",
+  "before_878a3a0": {
+    "project": "iacd-gaps-w1-before",
+    "image": "iacd-runtime:final",
+    "initial_49_commits": {
+      "task_wall_s": 183.203,
+      "plan_duration_ms": 179410,
+      "units": 46,
+      "commits": null,
+      "commits_read": null,
+      "commits_reused": null
+    },
+    "plus_1_commit_50_total": {
+      "task_wall_s": 185.89,
+      "plan_duration_ms": 182982,
+      "units": 47,
+      "commits": null,
+      "commits_read": null,
+      "commits_reused": null
+    },
+    "repeat_sync_0_new_commits": {
+      "task_wall_s": 188.219,
+      "plan_duration_ms": 185130,
+      "units": 47,
+      "commits": null,
+      "commits_read": null,
+      "commits_reused": null
+    }
+  },
+  "after_w1": {
+    "project": "iacd-gaps-w1-after",
+    "image": "iacd-runtime:gaps-test",
+    "initial_49_commits": {
+      "task_wall_s": 186.344,
+      "plan_duration_ms": 182502,
+      "units": 46,
+      "commits": 49,
+      "commits_read": 49,
+      "commits_reused": 0
+    },
+    "plus_1_commit_50_total": {
+      "task_wall_s": 3.969,
+      "plan_duration_ms": 1167,
+      "units": 47,
+      "commits": 50,
+      "commits_read": 1,
+      "commits_reused": 49
+    },
+    "repeat_sync_0_new_commits": {
+      "task_wall_s": 3.734,
+      "plan_duration_ms": 837,
+      "units": 47,
+      "commits": 50,
+      "commits_read": 0,
+      "commits_reused": 50
+    }
+  }
+}

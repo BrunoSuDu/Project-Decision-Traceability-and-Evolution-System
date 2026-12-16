@@ -1,0 +1,59 @@
+{
+  "recorded_at": "2026-12-16T01:50:31Z",
+  "cases": [
+    {
+      "case": "parcel-tracker",
+      "repo_id": "parcel-tracker",
+      "branch": "main",
+      "previous_revision": "145bc3f5c187658919530b2ec744ae5b443cb8e4",
+      "target_revision": "1c81422a674c48e9cdbc3d8853f8e16ddf8f9dd5",
+      "documents": [
+        "docs/decisions/ADR-0001-delivery-notifications.md"
+      ],
+      "units": 8,
+      "evidence_records": 18,
+      "old_elapsed_s": 1.39,
+      "new_full_elapsed_s": 1.485,
+      "new_inc_elapsed_s": 0.781,
+      "stats_full": {
+        "commits": 8,
+        "commits_read": 8,
+        "commits_reused": 0
+      },
+      "stats_inc": {
+        "commits": 8,
+        "commits_read": 4,
+        "commits_reused": 4
+      },
+      "plan_full_identical_except_reuse_version": true,
+      "plan_inc_identical_except_reuse_version": true,
+      "all_analysis_keys_identical": true
+    },
+    {
+      "case": "develop-878a3a0",
+      "repo_id": "Project-Decision-Traceability-and-Evolution-System",
+      "branch": "develop",
+      "previous_revision": "baa7fe5377487f914c8e0418688750fcc367e1d3",
+      "target_revision": "878a3a0df78d46bc296089a295d8dce1ae71fb87",
+      "documents": [],
+      "units": 46,
+      "evidence_records": 767,
+      "old_elapsed_s": 47.641,
+      "new_full_elapsed_s": 49.609,
+      "new_inc_elapsed_s": 4.672,
+      "stats_full": {
+        "commits": 49,
+        "commits_read": 49,
+        "commits_reused": 0
+      },
+      "stats_inc": {
+        "commits": 49,
+        "commits_read": 1,
+        "commits_reused": 48
+      },
+      "plan_full_identical_except_reuse_version": true,
+      "plan_inc_identical_except_reuse_version": true,
+      "all_analysis_keys_identical": true
+    }
+  ]
+}

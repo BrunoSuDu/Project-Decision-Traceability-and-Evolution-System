@@ -160,12 +160,25 @@ class Worker:
 
     # ---- startup recovery (C-04) -------------------------------------------------------
     def recover(self):
-        with log_context(worker_id=self.config.worker_id, config_reference=self.config.config_reference,
-                         stage="recover"):
+        """Mark Running tasks of every configuration Failed so they wait for manual retry.
+
+        Assumes one serial worker per database (ADR-0003; Kubernetes enforces replicas=1
+        with Recreate), so any Running task at startup belongs to a stopped worker, even
+        if SOURCE_CONFIG_ID changed before restart (OF-26). If a second worker were ever
+        started by mistake, the incremented fence still rejects stale writes from the
+        earlier attempt, so the worst outcome is a Failed task rather than corrupt data.
+        Queued tasks of other configurations are left untouched.
+        """
+        with log_context(worker_id=self.config.worker_id, stage="recover"):
             stamp = now()
+            grouped = {}
+            ids = []
             with self.sessions.begin() as session:
-                stuck = session.scalars(select(Task).where(Task.config_reference == self.config.config_reference,
-                                                           Task.state == "Running")).all()
+                stuck = session.scalars(
+                    select(Task).where(Task.state == "Running")
+                    .order_by(Task.config_reference, Task.queued_at, Task.id)
+                    .with_for_update()
+                ).all()
                 for task in stuck:
                     session.execute(update(TaskAttempt).where(TaskAttempt.task_id == task.id,
                                                               TaskAttempt.state == "Running")
@@ -173,12 +186,14 @@ class Worker:
                     task.state, task.version, task.finished_at, task.error = "Failed", task.version + 1, stamp, INTERRUPTED
                     # The fence is bumped too, so a late write from the dead attempt is refused.
                     task.fence += 1
-                ids = [t.id for t in stuck]
-            if ids:
-                extra = {"event": "tasks_recovered", "recovered_count": len(ids)}
-                if len(ids) == 1:
-                    extra["task_id"] = ids[0]
-                log.warning("Recovered %d interrupted task(s) as Failed: %s", len(ids), ids, extra=extra)
+                    grouped.setdefault(task.config_reference, []).append(task.id)
+                    ids.append(task.id)
+            for ref, ref_ids in grouped.items():
+                with log_context(config_reference=ref):
+                    extra = {"event": "tasks_recovered", "config_reference": ref, "recovered_count": len(ref_ids)}
+                    if len(ref_ids) == 1:
+                        extra["task_id"] = ref_ids[0]
+                    log.warning("Recovered %d interrupted task(s) as Failed: %s", len(ref_ids), ref_ids, extra=extra)
             return ids
 
     # ---- detection (C-05) --------------------------------------------------------------

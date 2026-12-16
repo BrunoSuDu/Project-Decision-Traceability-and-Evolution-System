@@ -279,18 +279,65 @@ class Worker:
             raise StaleAttempt(task_id)
         return task
 
+    def _reusable_plan(self, session, exclude_task_id):
+        """Find the most recent frozen plan whose commit evidence can be reused."""
+        expected_settings = bridge.current_extraction_settings(self.config)
+        candidates = session.execute(
+            select(Task.id, Task.configuration)
+            .where(
+                Task.repo_id == self.config.repo_id,
+                Task.branch == self.config.branch,
+                Task.synthetic.is_(self.config.synthetic),
+                Task.target_revision.is_not(None),
+                Task.id != exclude_task_id,
+            )
+            .order_by(Task.queued_at.desc(), Task.id.desc())
+        ).all()
+        for prev_id, prev_config in candidates:
+            if (isinstance(prev_config, dict)
+                    and "max_diff_lines" in prev_config
+                    and prev_config["max_diff_lines"] != self.config.max_diff_lines):
+                continue
+            plan = session.scalar(select(Task.plan).where(Task.id == prev_id))
+            if not isinstance(plan, dict):
+                log.warning("Previous frozen plan from %s is unreadable; reading full history", prev_id,
+                            extra={"event": "plan_reuse_skipped"})
+                return None
+            if "reuse_version" not in plan:
+                if plan.get("format") != "a-analysis-units":
+                    log.warning("Previous frozen plan from %s is malformed; reading full history", prev_id,
+                                extra={"event": "plan_reuse_skipped"})
+                    return None
+                continue  # pre-reuse plan: read full history once and write reuse_version
+            if plan.get("reuse_version") != bridge.PLAN_REUSE_VERSION:
+                continue
+            if plan.get("extraction_settings") != expected_settings:
+                continue
+            if (plan.get("repo_id") != self.config.repo_id
+                    or plan.get("branch") != self.config.branch
+                    or plan.get("synthetic") is not self.config.synthetic
+                    or not isinstance(plan.get("evidence"), list)):
+                log.warning("Previous frozen plan from %s is inconsistent; reading full history", prev_id,
+                            extra={"event": "plan_reuse_skipped"})
+                return None
+            return plan
+        return None
+
     def _freeze_plan(self, task_id, fence):
         with self.sessions() as session:
             task = session.get(Task, task_id)
             if task.plan is not None:
                 return task.plan  # retry: reuse the frozen manifest, never re-read a moved branch
+            previous_plan = self._reusable_plan(session, task_id)
         started = time.monotonic()
         head = bridge.read_head(self.config)
         if self.config.expected_head and not head.startswith(self.config.expected_head):
             raise UnitFailed(f"Branch '{self.config.branch}' is at {head[:12]}, not the pinned "
                              f"SOURCE_EXPECTED_HEAD {self.config.expected_head[:12]}.",
                              code="expected_head_mismatch")
-        plan = bridge.build_plan(self.config, head)
+        stats = {}
+        plan = bridge.build_plan(self.config, head, previous_plan=previous_plan,
+                                 on_progress=self.heartbeat, stats=stats)
         rows = []
         for position, unit in enumerate(plan["units"]):
             keys = bridge.unit_keys(self.provider, plan, unit)
@@ -318,8 +365,13 @@ class Worker:
             log.warning("Selected document %s was not imported (%s)", item["path"], item["reason"],
                         extra={"event": "document_not_imported", "document_path": item["path"],
                                "reason": item["reason"]})
-        log.info("Froze %s: %d unit(s) at %s", task_id, len(rows), head[:12],
+        log.info("Froze %s: %d unit(s) at %s (%d commit(s): %d read, %d reused)",
+                 task_id, len(rows), head[:12],
+                 stats.get("commits", 0), stats.get("commits_read", 0), stats.get("commits_reused", 0),
                  extra={"event": "plan_frozen", "units": len(rows), "target_revision": head,
+                        "commits": stats.get("commits", 0),
+                        "commits_read": stats.get("commits_read", 0),
+                        "commits_reused": stats.get("commits_reused", 0),
                         "duration_ms": _elapsed_ms(started)})
         return plan
 

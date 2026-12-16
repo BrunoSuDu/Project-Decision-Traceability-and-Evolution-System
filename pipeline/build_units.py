@@ -263,14 +263,19 @@ def document_units(documents, repo_id, branch, synthetic):
 
 # --- Units ---------------------------------------------------------------------------------
 
-def build_units(extraction, repo_id, strategies=None, parser=None, synthetic=False, documents=None):
+def build_units(extraction, repo_id, strategies=None, parser=None, synthetic=False, documents=None,
+                reused_evidence=None):
     """Build B-shaped evidence and change sets from an extract_commits.py export."""
     parser = parser or ReferenceParser()
     strategies = strategies if strategies is not None else default_strategies(parser)
     branch, settings = extraction["branch"], extraction.get("settings") or {}
+    reused_evidence = reused_evidence or {}
 
-    evidence_by_commit = {c["sha"]: commit_evidence(c, repo_id, branch, settings, synthetic)
-                          for c in extraction["commits"]}
+    evidence_by_commit = {
+        c["sha"]: (reused_evidence[c["sha"]] if c["sha"] in reused_evidence
+                   else commit_evidence(c, repo_id, branch, settings, synthetic))
+        for c in extraction["commits"]
+    }
     units = []
     for strategy, members in group_commits(extraction["commits"], strategies):
         evidence = [e for c in members for e in evidence_by_commit[c["sha"]]]

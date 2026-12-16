@@ -50,10 +50,21 @@ def git(repo, *args):
     return result.stdout
 
 
+def list_commits_with_parents(repo, branch):
+    """All (sha, parents) reachable from `branch`, oldest first, in one git call."""
+    out = git(repo, "rev-list", "--reverse", "--parents", branch)
+    result = []
+    for line in out.splitlines():
+        if not line:
+            continue
+        parts = line.split()
+        result.append((parts[0], parts[1:]))
+    return result
+
+
 def list_commits(repo, branch):
     """All commits reachable from `branch`, oldest first."""
-    out = git(repo, "rev-list", "--reverse", branch)
-    return [line for line in out.splitlines() if line]
+    return [sha for sha, _ in list_commits_with_parents(repo, branch)]
 
 
 def commit_metadata(repo, sha):
@@ -120,29 +131,37 @@ def should_skip_diff(path, patterns):
     return any(fnmatch.fnmatch(name, p) or fnmatch.fnmatch(path, p) for p in patterns)
 
 
-def extract(repo, branch, max_lines, skip_patterns):
+def extract_commit(repo, sha, index, max_lines, skip_patterns):
+    """Extract metadata and per-file diffs for one commit."""
+    meta = commit_metadata(repo, sha)
+    # Compare with the first parent; the root commit is compared with the empty tree.
+    base = meta["parents"][0] if meta["parents"] else EMPTY_TREE
+
+    files = []
+    for code, old_path, new_path in changed_files(repo, base, sha):
+        entry = {
+            "path": new_path,
+            "status": STATUS_NAMES.get(code, code),
+        }
+        if old_path != new_path:
+            entry["old_path"] = old_path
+        if should_skip_diff(new_path, skip_patterns):
+            entry.update({"binary": False, "diff": None, "diff_skipped": True})
+        else:
+            entry.update(file_diff(repo, base, sha, old_path, new_path, max_lines))
+        files.append(entry)
+
+    return {"index": index, **meta, "is_root": not meta["parents"],
+            "is_merge": len(meta["parents"]) > 1, "files": files}
+
+
+def extract(repo, branch, max_lines, skip_patterns, on_commit=None):
     commits = []
-    for index, sha in enumerate(list_commits(repo, branch), start=1):
-        meta = commit_metadata(repo, sha)
-        # Compare with the first parent; the root commit is compared with the empty tree.
-        base = meta["parents"][0] if meta["parents"] else EMPTY_TREE
-
-        files = []
-        for code, old_path, new_path in changed_files(repo, base, sha):
-            entry = {
-                "path": new_path,
-                "status": STATUS_NAMES.get(code, code),
-            }
-            if old_path != new_path:
-                entry["old_path"] = old_path
-            if should_skip_diff(new_path, skip_patterns):
-                entry.update({"binary": False, "diff": None, "diff_skipped": True})
-            else:
-                entry.update(file_diff(repo, base, sha, old_path, new_path, max_lines))
-            files.append(entry)
-
-        commits.append({"index": index, **meta, "is_root": not meta["parents"],
-                        "is_merge": len(meta["parents"]) > 1, "files": files})
+    for index, (sha, _parents) in enumerate(list_commits_with_parents(repo, branch), start=1):
+        commit = extract_commit(repo, sha, index, max_lines, skip_patterns)
+        commits.append(commit)
+        if on_commit is not None:
+            on_commit(commit)
     return commits
 
 
@@ -164,12 +183,17 @@ def file_lifecycles(commits):
     return events
 
 
+def extraction_settings(max_lines, skip_patterns):
+    """Settings dict that shaped the captured diffs."""
+    return {"max_diff_lines": max_lines, "skip_diff_patterns": list(skip_patterns),
+            "diff_base": "first_parent", "source_time": "author_date"}
+
+
 def export_document(repo, branch, commits, max_lines, skip_patterns):
     """The JSON export, including the settings that shaped the captured diffs."""
     return {"repo": str(repo), "branch": branch,
             "head_revision": commits[-1]["sha"] if commits else None,
-            "settings": {"max_diff_lines": max_lines, "skip_diff_patterns": list(skip_patterns),
-                         "diff_base": "first_parent", "source_time": "author_date"},
+            "settings": extraction_settings(max_lines, skip_patterns),
             "commit_count": len(commits),
             "added_then_deleted": file_lifecycles(commits),
             "commits": commits}

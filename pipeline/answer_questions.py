@@ -321,7 +321,7 @@ class HistoryAnswerer:
         return {"status": status, "claims": claims, "limitation": limitation[:4000]}
 
 
-def make_ollama_answerer(model, base_url, timeout=300, num_ctx=8192):
+def make_ollama_answerer(model, base_url, timeout=300, num_ctx=8192, keep_alive=None):
     provider = OllamaProvider(model, base_url, timeout, num_ctx, system_prompt=ANSWER_SYSTEM_PROMPT,
-                              think=ANSWER_THINK, num_predict=ANSWER_MAX_TOKENS)
+                              think=ANSWER_THINK, num_predict=ANSWER_MAX_TOKENS, keep_alive=keep_alive)
     return HistoryAnswerer(provider)

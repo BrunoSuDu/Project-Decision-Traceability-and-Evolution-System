@@ -25,6 +25,9 @@ attach_context_filter(log)
 
 FULL_REVISION = re.compile(r"^[a-f0-9]{40}$|^[a-f0-9]{64}$")
 PLAN_REUSE_VERSION = "1"
+ANALYSIS_MAX_OUTPUT_TOKENS = 4096
+ProviderTimeout = analyze_units.ProviderTimeout
+OutputLimitReached = analyze_units.OutputLimitReached
 EVIDENCE_FIELDS = frozenset({
     "id", "repo_id", "branch", "kind", "revision", "locator",
     "content", "availability", "limitation", "source_time", "synthetic",
@@ -283,5 +286,8 @@ class ScriptedDemoProvider:
 
 def make_provider(config):
     if config.provider == "ollama":
-        return analyze_units.OllamaProvider(config.model, config.ollama_url, config.timeout, config.num_ctx)
+        return analyze_units.OllamaProvider(
+            config.model, config.ollama_url, config.timeout, config.num_ctx,
+            keep_alive=config.keep_alive, max_output_tokens=ANALYSIS_MAX_OUTPUT_TOKENS,
+        )
     return ScriptedDemoProvider(config.scripted_delay)

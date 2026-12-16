@@ -59,8 +59,10 @@ class WatchedProvider:
     until `budget` seconds have passed; everything else is delegated unchanged.
     """
 
-    def __init__(self, provider, budget):
+    def __init__(self, provider, budget, max_timeout_retries=1, is_stopping=None):
         self._provider, self.budget = provider, budget
+        self.max_timeout_retries = max_timeout_retries
+        self._is_stopping = is_stopping
         self._state_lock = threading.Lock()
         self._deadline = 0.0
         self._call_context = None
@@ -86,36 +88,45 @@ class WatchedProvider:
     def generate(self, *args, **kwargs):
         step = args[0] if args else kwargs.get("step")
         requested_model = self._requested_model()
-        started = time.monotonic()
-        with log_context(step=step):
-            snapshot = {k: v for k, v in current_log_context().items() if k in HEARTBEAT_CONTEXT_FIELDS}
-            with self._state_lock:
-                self.last_step = step
-                self.last_error_type = None
-                self._deadline = started + self.budget
-                self._call_context = snapshot
-            try:
-                result = self._provider.generate(*args, **kwargs)
-            except Exception as exc:
+        for attempt in range(self.max_timeout_retries + 1):
+            started = time.monotonic()
+            with log_context(step=step):
+                snapshot = {k: v for k, v in current_log_context().items() if k in HEARTBEAT_CONTEXT_FIELDS}
+                with self._state_lock:
+                    self.last_step = step
+                    self.last_error_type = None
+                    self._deadline = started + self.budget
+                    self._call_context = snapshot
+                try:
+                    result = self._provider.generate(*args, **kwargs)
+                except Exception as exc:
+                    duration_ms = _elapsed_ms(started)
+                    error_type = type(exc).__name__
+                    with self._state_lock:
+                        self.last_error_type = error_type
+                    retrying = (
+                        isinstance(exc, bridge.ProviderTimeout)
+                        and attempt < self.max_timeout_retries
+                        and not (self._is_stopping and self._is_stopping())
+                    )
+                    log.warning("Model call %s failed (%s)%s", step or "unknown", error_type,
+                                "; retrying once" if retrying else "",
+                                extra={"event": "model_call", "duration_ms": duration_ms,
+                                       "outcome": error_type, "requested_model": requested_model,
+                                       "error_type": error_type})
+                    if retrying:
+                        continue
+                    raise
+                finally:
+                    with self._state_lock:
+                        self._deadline = 0.0
+                        self._call_context = None
                 duration_ms = _elapsed_ms(started)
-                error_type = type(exc).__name__
-                with self._state_lock:
-                    self.last_error_type = error_type
-                log.warning("Model call %s failed (%s)", step or "unknown", error_type,
-                            extra={"event": "model_call", "duration_ms": duration_ms,
-                                   "outcome": error_type, "requested_model": requested_model,
-                                   "error_type": error_type})
-                raise
-            finally:
-                with self._state_lock:
-                    self._deadline = 0.0
-                    self._call_context = None
-            duration_ms = _elapsed_ms(started)
-            actual_model = result[1] if isinstance(result, tuple) and len(result) >= 2 else None
-            log.info("Model call %s completed", step or "unknown",
-                     extra={"event": "model_call", "duration_ms": duration_ms, "outcome": "ok",
-                            "requested_model": requested_model, "actual_model": actual_model})
-            return result
+                actual_model = result[1] if isinstance(result, tuple) and len(result) >= 2 else None
+                log.info("Model call %s completed", step or "unknown",
+                         extra={"event": "model_call", "duration_ms": duration_ms, "outcome": "ok",
+                                "requested_model": requested_model, "actual_model": actual_model})
+                return result
 
     def in_call(self):
         with self._state_lock:
@@ -152,9 +163,13 @@ class Worker:
         self.engine, self.config = engine, config
         self.sessions = sessions(engine)
         self.store = Store(engine)
-        self.provider = WatchedProvider(provider or bridge.make_provider(config),
-                                        max(config.timeout, config.scripted_delay) + CALL_MARGIN)
         self.stopping = False
+        self.provider = WatchedProvider(
+            provider or bridge.make_provider(config),
+            max(config.timeout, config.scripted_delay) + CALL_MARGIN,
+            max_timeout_retries=1,
+            is_stopping=lambda: self.stopping,
+        )
         self._last_poll = None
         self._heartbeat_lock = threading.Lock()
 

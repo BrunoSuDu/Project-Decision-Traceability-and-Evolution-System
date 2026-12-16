@@ -365,3 +365,16 @@ Branch: `fix/runtime-gaps` atop `docs/final-acceptance` (`499e325`, code identic
 | Live demonstration environment (`iacd-demo`) | Unchanged: identical container `StartedAt` timestamps, `/health` ok, 27 pending candidates, 0 approved, 11 completed tasks |
 
 Not tested in this checkpoint: private GitHub repository clone with `SOURCE_GIT_TOKEN` in Kubernetes (no token created), Kubernetes real-model networking on Linux hosts, CPU-only inference timing, another member's reproduction of the updated branch, and browser UI scripts (no UI files changed).
+
+### Second check and demonstration upgrade, 2026-12-16 (Europe/London)
+
+Recorded after the table above, so its "Unchanged" row for `iacd-demo` describes the state before this upgrade. Raw values: [review-and-demo-upgrade.json](evidence/2026-12-16-runtime-gaps/review-and-demo-upgrade.json).
+
+| Check | Result and observed evidence |
+| --- | --- |
+| Full suites, run again in a separate AI-assisted session | SQLite 198 run, 0 failed, 4 skipped; PostgreSQL 198 of 198 passed |
+| Plans at five `develop` revisions, with ADR-0003 as a selected document | The new code, reusing each previous plan, gave the same plans (except `reuse_version`), analysis keys and configuration digest as `878a3a0`; the last revision read 1 of 49 commits (5.3 s against 52.6 s, native Windows Git) |
+| Backup tool | An existing dump was restored into an empty database, a second restore was refused, and a new backup was verified |
+| `iacd-demo` upgraded to `b10e0b6` | Verified backup first (13 tables, 3618 rows). The first task read all 29 commits (74.2 s) and the second read none (0.3 s). Both reused 26 of 26 units without a model call. Counts (453 evidence, 26 change sets, 26 runs, 27 candidates) and the candidate digest did not change |
+
+The Kubernetes, model-timeout, rollback and Docker timing checks above were not run a second time; only their evidence files were read.

@@ -51,3 +51,11 @@
 - Git/external operations actually performed: local commits only on `docs/final-acceptance` (1 commit) and `fix/runtime-gaps` (7 commits including docs). No push, no PR, no merge.
 - Leftover local test artefacts (outside Git): stopped containers `iacd-gaps-k8s-ollama`, `iacd-gaps-k8s-git`, stopped `iacd-gaps` Compose stack and temporary `iacd-gaps*` Docker volumes, stopped minikube profile `iacd-model`, image tags `iacd-runtime:gaps-test` and `iacd-runtime:k8s-before-gaps`, and git-ignored `.env`, `.local/`, `k8s/secrets.env`. All cleanup commands are reported to the requester.
 - Open items: team review/acceptance of ADR-0001..ADR-0008 (OF-39), requester decision on whether to merge `fix/runtime-gaps` before or after the 2026-12-17 defence, and updating defence materials only if merged.
+
+## Addendum: second check and demonstration upgrade, 2026-12-16
+
+- Another AI-assisted session reviewed the code, ran both test suites again, compared plans and keys with `878a3a0` at five revisions and tried the backup tool in a throwaway project. No code change was needed.
+- Outdated sentences in ADR-0003 and ADR-0004 were corrected (`b10e0b6`). Both stay `Proposed`.
+- With the requester's approval, `iacd-demo` was backed up and upgraded; its saved records did not change. The previous image is kept locally as `iacd-runtime:final-before-gaps`.
+- With the requester's approval, the branch is pushed and a pull request into `develop` is opened. The requester decides on the merge.
+- Evidence: [review-and-demo-upgrade.json](../../validation/evidence/2026-12-16-runtime-gaps/review-and-demo-upgrade.json).

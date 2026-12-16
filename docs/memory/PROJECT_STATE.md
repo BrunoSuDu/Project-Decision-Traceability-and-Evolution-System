@@ -130,3 +130,7 @@ After committing the 17 acceptance-doc changes on `docs/final-acceptance` (`499e
 5. **W5 (OF-27):** `k8s-real-model/` Kustomize overlay runs minikube with a real local `qwen3.5:4b-q4_K_M` model served by an external GPU Ollama container on `127.0.0.1:11435` via `http://host.minikube.internal:11435` (verified end to end in profile `iacd-model`; `k8s/` stays `scripted` by default).
 
 Full test suite: 198 run / 194 passed / 4 skipped on SQLite, 198/198 passed on disposable PostgreSQL 17.10. Real-model E2E, scripted NFR-02/NFR-03 regressions and `iacd-runtime:final` <-> `iacd-runtime:gaps-test` upgrade/rollback passed. `iacd-demo` remained untouched. All ADRs remain `Proposed` (OF-39). See [ACCEPTANCE.md](../validation/ACCEPTANCE.md#runtime-gap-fixes-2026-12-16-europelondon) and the [session](sessions/2026-12-16-runtime-gaps.md).
+
+### Later on 2026-12-16: second check and demonstration upgrade
+
+The fixes passed a second check, outdated sentences in ADR-0003 and ADR-0004 were corrected, and the requester approved upgrading `iacd-demo` to this branch, updating the defence files and opening a pull request into `develop`. This replaces "`iacd-demo` remained untouched" above. The requester merges the pull request. See [ACCEPTANCE.md](../validation/ACCEPTANCE.md#second-check-and-demonstration-upgrade-2026-12-16-europelondon).

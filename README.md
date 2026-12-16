@@ -4,9 +4,88 @@ IACD 2026/2027 project: explain how project decisions evolve, with source eviden
 
 The planned PoC reads one small repository and branch, groups explicitly related changes, extracts zero or more decision candidates, and lets a reviewer edit, approve or reject them. Approved history supports cited single-question answers and a source-time timeline. A single worker periodically detects updates and tracks import/analysis tasks.
 
+## Quick start from a fresh copy
+
+These steps work from a ZIP file or a Git clone. They start the whole system and analyse a small sample repository ("Parcel tracker", made for testing) that is included in `samples/`.
+
+**You need:** Docker Desktop or Docker Engine with Compose v2, Git, about 15 GB of free disk space, and a free port 8000. An NVIDIA graphics card is optional. The first start downloads several GB.
+
+**1. Open a terminal in the project folder** (the folder that contains this README), then create the sample repository and the settings file.
+
+Windows (PowerShell):
+
+~~~powershell
+git clone samples/parcel-tracker.bundle sample-repo
+(Get-Content .env.example) -replace '^POSTGRES_PASSWORD=.*', "POSTGRES_PASSWORD=$([guid]::NewGuid().ToString('N'))" | Set-Content .env
+~~~
+
+Linux or macOS:
+
+~~~sh
+git clone samples/parcel-tracker.bundle sample-repo
+sed "s/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=$(openssl rand -hex 16)/" .env.example > .env
+~~~
+
+Do this only once. If you already have a `.env`, keep it: the database remembers its first password.
+
+**2. Start the system.** Choose one option. The commands are the same on every system.
+
+*Option A: real AI model with an NVIDIA graphics card* (recommended; the first analysis took about 3 minutes on our computer)
+
+~~~sh
+docker compose -f compose.poc.yaml --profile nvidia build web
+docker compose -f compose.poc.yaml --profile nvidia up -d --wait --no-build ollama-nvidia
+docker compose -f compose.poc.yaml --profile nvidia exec ollama-nvidia ollama pull qwen3.5:4b-q4_K_M
+docker compose -f compose.poc.yaml --profile nvidia up -d --wait --no-build
+~~~
+
+*Option B: real AI model without a graphics card* (slower; the first analysis took about 7 minutes on our computer)
+
+First set `ANALYZER_TIMEOUT=600` in `.env`. Then use the commands of option A with `--profile cpu` instead of `--profile nvidia`, and `ollama-cpu` instead of `ollama-nvidia`.
+
+*Option C: no AI model* (fastest, to check that everything starts)
+
+First set `ANALYZER_PROVIDER=scripted` in `.env`. The proposals are then fixed example texts, and Questions is not available.
+
+~~~sh
+docker compose -f compose.poc.yaml build web
+docker compose -f compose.poc.yaml up -d --wait --no-build
+~~~
+
+**3. Use the system.** Open [http://127.0.0.1:8000](http://127.0.0.1:8000).
+
+1. **Tasks:** the first analysis starts by itself. Click **Refresh tasks** until it is `Completed`.
+2. **Review:** read the proposals and their sources, then edit, approve or reject them.
+3. **Timeline** and **History** show approved decisions only.
+4. **Questions:** ask, for example, "Why did the project move from SQLite to PostgreSQL?" after approving the decision about PostgreSQL.
+5. To see automatic update detection, add a commit to the sample repository. A new task starts within about one minute:
+
+~~~sh
+git -C sample-repo -c user.name=Tester -c user.email=tester@example.invalid commit --allow-empty -m "feat: keep parcel events for 30 days to save storage"
+~~~
+
+**To analyse your own repository,** change these four values in `.env`, then run the last `up` command of your option again. The folder must be a local Git repository. The system only reads it.
+
+~~~dotenv
+SOURCE_REPO=C:/path/to/your-repository
+SOURCE_CONFIG_ID=your-repository
+SOURCE_REPO_ID=your-repository
+SOURCE_BRANCH=main
+~~~
+
+One repository is active at a time, and the folder cannot be chosen in the web page. Decisions that were already saved from another repository stay in the database.
+
+**4. Stop the system.** The data is kept. Use the same profile as before, or no profile for option C.
+
+~~~sh
+docker compose -f compose.poc.yaml --profile nvidia stop
+~~~
+
+If something fails, read the worker log with `docker compose -f compose.poc.yaml logs --tail 50 worker`. More help: [runtime guide](docs/runbooks/C_RUNTIME.md), [monitoring with Grafana](docs/runbooks/MONITORING.md) and [Kubernetes](docs/runbooks/K8S_RUNTIME.md).
+
 ## Current implementation
 
-Implementation baseline: `develop` at `878a3a0` (PR #13), documentation reviewed 2026-12-15. The proposed final status is 16 of 19 requirements satisfied, 2 partly satisfied and 1 not in scope; see the [final acceptance status](docs/validation/ACCEPTANCE.md#final-acceptance-status-2026-12-15-europelondon). A's Git evidence/grouping/Ollama pipeline, B's persistent review application and C's task service/worker are connected. The worker reads a configured local Git branch, freezes the required units, calls A and stores each successful result with its task progress in B's database. The extractor records changes; the analysis step proposes zero or more decisions.
+Implementation baseline: `main` at `8f53733` (PR #15), documentation reviewed 2026-12-16. The proposed final status is 16 of 19 requirements satisfied, 2 partly satisfied and 1 not in scope; see the [final acceptance status](docs/validation/ACCEPTANCE.md#final-acceptance-status-2026-12-15-europelondon). A's Git evidence/grouping/Ollama pipeline, B's persistent review application and C's task service/worker are connected. The worker reads a configured local Git branch, freezes the required units, calls A and stores each successful result with its task progress in B's database. The extractor records changes; the analysis step proposes zero or more decisions.
 
 The B application stores analyses/evidence, preserves original proposals and human changes, and provides review, approved history/timeline with a decision map of shared evidence files, a cited-question interface and task/coverage interfaces. Schema migration and logical backup/restore are implemented. Its 2026-10-23 checks covered SQLite, native PostgreSQL 17.10, headless browsers and nine Docker Web/PostgreSQL 17.11 scenario groups; see [acceptance](docs/validation/ACCEPTANCE.md).
 
@@ -52,7 +131,7 @@ The existing engineering workbook remains unchanged. Its Architecture sheet stil
 
 ## Run A+B+C with a real model
 
-Use an existing checkout containing the integrated runtime and a local `develop` branch. This checkout can also be the analysed source; no second program or source clone is required. This self-analysis example includes committed project/test records, which can produce maintenance-noise candidates; it is an execution example without an authored quality baseline. Run from its root with Docker Engine/Desktop and Compose available. The following profile requires Docker NVIDIA GPU access; CPU operation is described in the [runtime guide](docs/runbooks/C_RUNTIME.md).
+To start from a new copy with the sample repository, use the [quick start](#quick-start-from-a-fresh-copy). This section analyses the history of this project itself. It needs a Git clone, because a ZIP file has no Git history. This checkout can also be the analysed source; no second program or source clone is required. This self-analysis example includes committed project/test records, which can produce maintenance-noise candidates; it is an execution example without an authored quality baseline. Run from its root with Docker Engine/Desktop and Compose available. The following profile requires Docker NVIDIA GPU access; CPU operation is described in the [runtime guide](docs/runbooks/C_RUNTIME.md).
 
 Configure once:
 
@@ -61,7 +140,7 @@ if (!(Test-Path .env)) { Copy-Item .env.example .env }
 notepad .env
 ~~~
 
-Replace the password placeholder with a random hexadecimal value; PowerShell can generate one with `[guid]::NewGuid().ToString('N')`. Keep an existing database's password. The example selects this repository (`SOURCE_REPO=.`), `develop`, real Ollama/Qwen, context 16384 and a 60-second polling interval. Compose loads `.env` on subsequent runs; existing shell environment variables take precedence. Keep credentials outside Git.
+Replace the password placeholder with a random hexadecimal value; PowerShell can generate one with `[guid]::NewGuid().ToString('N')`. Keep an existing database's password. To analyse this repository, set `SOURCE_REPO=.`, `SOURCE_CONFIG_ID=develop-ctx16384`, `SOURCE_REPO_ID=Project-Decision-Traceability-and-Evolution-System` and `SOURCE_BRANCH=develop`. A new clone has only `main`: create the local branch with `git branch develop origin/develop`, or set `SOURCE_BRANCH=main`. The example file selects real Ollama/Qwen, context 16384 and a 60-second polling interval. Compose loads `.env` on subsequent runs; existing shell environment variables take precedence. Keep credentials outside Git.
 
 First startup, or after a runtime code update:
 

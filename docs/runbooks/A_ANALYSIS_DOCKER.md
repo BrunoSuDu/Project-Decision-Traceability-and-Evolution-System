@@ -25,7 +25,7 @@ Start exactly one Ollama profile. All three answer as `ollama` on the Compose ne
 
 ## Select an existing source
 
-Run from an existing project checkout containing the A pipeline. The root `.env.example` now selects this same checkout (`SOURCE_REPO=.`), its local `develop` branch, an empty `SOURCE_EXPECTED_HEAD` and context 16384. Copy it to `.env` only if that file does not already exist. Review the source values once; no temporary program/source clone is required. Shell environment values override `.env`.
+Run from an existing project checkout containing the A pipeline. The root `.env.example` selects the sample repository (`SOURCE_REPO=./sample-repo`, branch `main`; create it as described in the [quick start](../../README.md#quick-start-from-a-fresh-copy)), an empty `SOURCE_EXPECTED_HEAD` and context 16384. Copy it to `.env` only if that file does not already exist. Review the source values once; no temporary program/source clone is required. Shell environment values override `.env`.
 
 The historical `git-CI-tutorial-LAIA` snapshot at `0c2d00869f78d4291e921abaa418f81433635527` is an optional source, not a required startup dependency; it was inaccessible during later reproduction. If that repository is available and deliberately selected, configure its local path/ref and optional expected revision explicitly. The Compose fallback pin still applies when `SOURCE_EXPECTED_HEAD` is unset; set `SOURCE_EXPECTED_HEAD=` in `.env` to analyse the chosen branch without that pin.
 

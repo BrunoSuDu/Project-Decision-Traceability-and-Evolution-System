@@ -134,3 +134,7 @@ Full test suite: 198 run / 194 passed / 4 skipped on SQLite, 198/198 passed on d
 ### Later on 2026-12-16: second check and demonstration upgrade
 
 The fixes passed a second check, outdated sentences in ADR-0003 and ADR-0004 were corrected, and the requester approved upgrading `iacd-demo` to this branch, updating the defence files and opening a pull request into `develop`. This replaces "`iacd-demo` remained untouched" above. The requester merges the pull request. See [ACCEPTANCE.md](../validation/ACCEPTANCE.md#second-check-and-demonstration-upgrade-2026-12-16-europelondon).
+
+## Addendum: setup from a ZIP file, 2026-12-16 (Europe/London)
+
+PR #14 was merged into `develop` (09d9ab7) and PR #15 into `main` (8f53733). The teacher now requires the source code in the submission; the team submits a ZIP. The README has a new quick start, `.env.example` selects a small sample repository shipped in `samples/`, and the setup was tested from an unpacked ZIP with an NVIDIA card, on CPU only and without a model. No application code changed. See the [session](sessions/2026-12-16-setup-from-zip.md).

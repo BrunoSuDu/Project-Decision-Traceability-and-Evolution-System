@@ -5,17 +5,17 @@
 - **Decision:** besides commits, the system can import text documents from the repository. A person lists each document by hand.
 - **Why:** many reasons are written in documents and not in commits. A fixed list keeps AI-written notes out of the evidence.
 - **Cost:** the list needs manual care. When a document changes, similar decisions can be proposed again.
-- **Current state:** implemented in `develop` at 878a3a0; tested with the real model on a small sample. Exports of discussions are not supported (FR-01 is partly satisfied). Team acceptance is pending. The sections below are the original record, with outdated points corrected.
+- **Current state:** implemented in `develop` at 878a3a0; tested with the real model on a small sample. Exports of discussions are not supported (FR-01 is partly satisfied). Accepted by the three members on 2026-12-16. The sections below are the original record, with outdated points corrected.
 
 ## Record and provenance
 
-- Record status: Proposed; team acceptance pending.
+- Record status: Accepted on 2026-12-16; Proposed before that.
 - Implementation: `pipeline/extract_documents.py` (new), `pipeline/build_units.py`, `pipeline/analyze_units.py`, `task_runtime/config.py`, `task_runtime/pipeline_bridge.py`, `task_runtime/logging_setup.py`, `task_runtime/worker.py`, `task_runtime/service.py`, `review_app/static/app.js`, `compose.poc.yaml`, `.env.example`, `k8s/config.env`, and `tests/test_documents.py` (new). Recorded on branch `feat/document-import` before its commit; merged into `develop` on 2026-12-15 (PR #13).
 - Verification: commit-unit regression check on `demo-source` (`8d9520a`), 18 new unit/end-to-end tests (`tests/test_documents.py`), full suite on SQLite (161 run, 157 passed, 4 skipped) and disposable PostgreSQL 17.10 (161/161 passed), 57/57 standard-library-only pipeline tests, `node --check review_app/static/app.js`, and one Docker Compose + Ollama (`qwen3.5:4b-q4_K_M`, `num_ctx=16384`) real-model check on a disposable 3-commit fixture repository (`iacd-docs`).
 - Recorded at: 2026-12-15, Europe/London.
 - Decision occurred at: 2026-12-15.
 - Proposed by: requester (identity unconfirmed in chat), with an AI assistant (Antigravity) implementing and verifying.
-- Accepted/rejected by and when: Pending.
+- Accepted by and when: Bruno Su Du, Amine Khalfallah and David Fernandes, 2026-12-16. Evidence: Bruno Su Du reported the agreement of all three members in chat; there is no separate written confirmation from each member ([session](../memory/sessions/2026-12-17-decision-acceptance.md)).
 - Original sources: `docs/PL2_Engineering_Package_v2.1.xlsx` (FR-01, AC-01, C-02, NFR-02, NFR-05, NFR-06); `AGENTS.md` and `docs/MEMORY_RULES.md`; existing `review_app/contracts.py` (`EvidenceInput.kind` already permits `"document"`), `review_app/projections.py` (timeline graph already reads `locator.path` for `"document"`), `pipeline/answer_questions.py` (`EVIDENCE_CHARS = 1200`), and `task_runtime/` at `ba95d31`.
 - Later additions: None.
 - Builds on: [ADR-0001](ADR-0001-web-worker-separation.md), [ADR-0002](ADR-0002-b-review-implementation.md), [ADR-0003](ADR-0003-c-task-execution.md), and [ADR-0005](ADR-0005-task-diagnostic-logs.md).

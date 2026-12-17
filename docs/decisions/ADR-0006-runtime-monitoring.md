@@ -5,17 +5,17 @@
 - **Decision:** a separate process reads the state of the system. Prometheus stores it and Grafana shows it on one dashboard.
 - **Why:** the teacher asked how we know the running state. The dashboard works even when the Web/API or the worker is down.
 - **Cost:** three more containers. During a long model call, the worker looks the same as a stopped one.
-- **Current state:** implemented in `develop` at 878a3a0 for Docker Compose only. There are no alerts. Team acceptance is pending. The sections below are the original record, with outdated points corrected.
+- **Current state:** implemented in `develop` at 878a3a0 for Docker Compose only. There are no alerts. Accepted by the three members on 2026-12-16. The sections below are the original record, with outdated points corrected.
 
 ## Record and provenance
 
-- Record status: Proposed; team acceptance pending.
+- Record status: Accepted on 2026-12-16; Proposed before that.
 - Implementation: recorded on branch `feat/runtime-metrics` before its commit; merged into `develop` on 2026-12-15 (PR #13).
 - Verification: unit tests and one Compose run on one Windows machine, 2026-12-15; see Validation.
 - Recorded at: 2026-12-15, Europe/London.
 - Decision occurred at: 2026-12-15.
 - Proposed by: Claude Code (Opus 5.5), at the requester's direction.
-- Accepted/rejected by and when: Pending.
+- Accepted by and when: Bruno Su Du, Amine Khalfallah and David Fernandes, 2026-12-16. Evidence: Bruno Su Du reported the agreement of all three members in chat; there is no separate written confirmation from each member ([session](../memory/sessions/2026-12-17-decision-acceptance.md)).
 - Original sources: the requester relayed in chat, without an exact quotation, that the course teacher said the team needs to know the running state of the system and could use something like Grafana. The supplied final defence guidelines ask for "Results & System Observability" in the live demonstration.
 - Number: ADR-0004 (Kubernetes) and ADR-0005 (task-linked logs) were on other branches when this was recorded; all are now in `develop`.
 

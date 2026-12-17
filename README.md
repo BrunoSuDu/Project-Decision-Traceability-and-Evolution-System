@@ -103,8 +103,8 @@ At the 2026-10-23 setup checkpoint, four pipeline files were imported selectivel
 | --- | --- |
 | [Shared AI instructions](AGENTS.md) | Scope, authorization, evidence and collaboration rules |
 | [Engineering package](docs/PL2_Engineering_Package_v2.1.xlsx) | Requirements, responsibilities, architecture register and selection criteria |
-| [Architecture](docs/architecture/ARCHITECTURE.md) | Context, Processing and Conceptual Deployment drafts |
-| [Proposed worker decision](docs/decisions/ADR-0001-web-worker-separation.md) | An attributed proposed explanation of the existing runtime plan |
+| [Architecture](docs/architecture/ARCHITECTURE.md) | Context, processing and deployment views of the implemented system |
+| [Web/worker separation decision](docs/decisions/ADR-0001-web-worker-separation.md) | Why the Web/API and the worker are separate processes (Accepted) |
 | [Decision template](docs/decisions/TEMPLATE.md) | Requirements, alternatives, rationale and verification |
 | [Memory rules](docs/MEMORY_RULES.md) | Session recording, provenance and handoff |
 | [Recorded project state](docs/memory/PROJECT_STATE.md) | Preserved dated handoff checkpoints; use Current implementation above for the maintained runtime summary |
@@ -119,13 +119,13 @@ At the 2026-10-23 setup checkpoint, four pipeline files were imported selectivel
 | [B implementation technology record](docs/decisions/ADR-0002-b-review-implementation.md) | Local review implementation choices, PostgreSQL target and verification limits |
 | [C runtime runbook](docs/runbooks/C_RUNTIME.md) | Web + worker + PostgreSQL startup, configuration, failure behaviour and checks |
 | [Monitoring runbook](docs/runbooks/MONITORING.md) | Optional Prometheus metrics and Grafana system-status dashboard |
-| [C task execution decision](docs/decisions/ADR-0003-c-task-execution.md) | Database-backed tasks, fenced serial worker, recovery and trade-offs (Proposed) |
+| [C task execution decision](docs/decisions/ADR-0003-c-task-execution.md) | Database-backed tasks, fenced serial worker, recovery and trade-offs (Accepted) |
 | [Kubernetes runbook](docs/runbooks/K8S_RUNTIME.md) | The same Web + worker + PostgreSQL on minikube: build, secrets, private-repository token, demonstrations, reset |
-| [Kubernetes deployment decision](docs/decisions/ADR-0004-kubernetes-deployment.md) | Why and how the PoC also runs on Kubernetes, alternatives and limits (Proposed) |
-| [Runtime monitoring decision](docs/decisions/ADR-0006-runtime-monitoring.md) | Read-only metrics exporter with Prometheus and Grafana (Proposed) |
-| [Selected documents decision](docs/decisions/ADR-0007-selected-documents.md) | Import of explicitly listed, versioned documents (Proposed) |
-| [Checked answers decision](docs/decisions/ADR-0008-local-model-checked-answers.md) | A small local model answers, and a second call checks each statement (Proposed) |
-| [Task-linked diagnostic logs decision](docs/decisions/ADR-0005-task-diagnostic-logs.md) | Standard-library structured logs (`text`/`json`), stages, events, exclusions and deferred observability tools (Proposed) |
+| [Kubernetes deployment decision](docs/decisions/ADR-0004-kubernetes-deployment.md) | Why and how the PoC also runs on Kubernetes, alternatives and limits (Accepted) |
+| [Runtime monitoring decision](docs/decisions/ADR-0006-runtime-monitoring.md) | Read-only metrics exporter with Prometheus and Grafana (Accepted) |
+| [Selected documents decision](docs/decisions/ADR-0007-selected-documents.md) | Import of explicitly listed, versioned documents (Accepted) |
+| [Checked answers decision](docs/decisions/ADR-0008-local-model-checked-answers.md) | A small local model answers, and a second call checks each statement (Accepted) |
+| [Task-linked diagnostic logs decision](docs/decisions/ADR-0005-task-diagnostic-logs.md) | Standard-library structured logs (`text`/`json`), stages, events, exclusions and deferred observability tools (Accepted) |
 
 The existing engineering workbook remains unchanged. Its Architecture sheet still has pending drawing links; the Markdown views are drafts for review before updating that register.
 

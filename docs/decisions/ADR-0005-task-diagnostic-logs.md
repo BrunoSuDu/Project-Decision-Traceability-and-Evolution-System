@@ -5,17 +5,17 @@
 - **Decision:** each log line about a task contains the task ID. When a task fails, the log also shows the stage and the error.
 - **Why:** the team can find why a task failed without changing the code.
 - **Cost:** logs are lost when a container is removed. There is no central log storage (OF-31).
-- **Current state:** implemented in `develop` at 878a3a0; also used with Docker Compose and the real model on 15 December. Team acceptance is pending. The sections below are the original record, with outdated points corrected.
+- **Current state:** implemented in `develop` at 878a3a0; also used with Docker Compose and the real model on 15 December. Accepted by the three members on 2026-12-16. The sections below are the original record, with outdated points corrected.
 
 ## Record and provenance
 
-- Record status: Proposed. Team acceptance pending.
+- Record status: Accepted on 2026-12-16; Proposed before that.
 - Implementation: `task_runtime/logging_setup.py` (new), `task_runtime/config.py`, `task_runtime/worker.py`, `task_runtime/service.py`, `task_runtime/__main__.py`, `compose.poc.yaml`, `.env.example`, `k8s/config.env`, `tests/test_task_logs.py` (new) and `tests/test_c_runtime.py`. Recorded on branch `feat/task-diagnostic-logs` before its commit; merged into `develop` on 2026-12-15 (PR #13).
 - Verification: Full unit-test suite (131 run, 127 passed, 4 PostgreSQL-only skipped, including 14 new logging tests) and local SC-09 demonstration with SQLite, a throwaway synthetic Git repository and an unreachable Ollama endpoint (`http://127.0.0.1:9`) in both `json` and `text` formats. Compose, Kubernetes and a real model were not run.
 - Recorded at: 2026-12-11T00:25+00:00, Europe/London.
 - Decision occurred at: 2026-12-11.
 - Proposed by: the requester (identity and team role unconfirmed in chat), with an AI assistant designing and implementing.
-- Accepted/rejected by and when: Pending.
+- Accepted by and when: Bruno Su Du, Amine Khalfallah and David Fernandes, 2026-12-16. Evidence: Bruno Su Du reported the agreement of all three members in chat; there is no separate written confirmation from each member ([session](../memory/sessions/2026-12-17-decision-acceptance.md)).
 - Original sources: `docs/PL2_Engineering_Package_v2.1.xlsx` (Requirements, Responsibilities, Architecture and Tech Selection sheets); `task_runtime/worker.py`, `task_runtime/service.py`, `task_runtime/__main__.py`, `review_app/web.py`, `review_app/database.py` at `4a16e4d`.
 - Later additions: [ADR-0006](ADR-0006-runtime-monitoring.md) (2026-12-15) added Prometheus and Grafana, which this record had postponed.
 - Builds on: [ADR-0003](ADR-0003-c-task-execution.md) (database-backed tasks and one fenced serial worker) and [ADR-0004](ADR-0004-kubernetes-deployment.md) (Kubernetes deployment and bounded heartbeat).

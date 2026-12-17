@@ -2,7 +2,7 @@
 
 IACD 2026/2027 project: explain how project decisions evolve, with source evidence and human review.
 
-The planned PoC reads one small repository and branch, groups explicitly related changes, extracts zero or more decision candidates, and lets a reviewer edit, approve or reject them. Approved history supports cited single-question answers and a source-time timeline. A single worker periodically detects updates and tracks import/analysis tasks.
+The PoC reads one small repository and branch, groups explicitly related changes, extracts zero or more decision candidates, and lets a reviewer edit, approve or reject them. Approved history supports cited single-question answers and a source-time timeline. A single worker periodically detects updates and tracks import/analysis tasks.
 
 ## Quick start from a fresh copy
 
@@ -85,7 +85,7 @@ If something fails, read the worker log with `docker compose -f compose.poc.yaml
 
 ## Current implementation
 
-Implementation baseline: `main` at `8f53733` (PR #15), documentation reviewed 2026-12-16. The proposed final status is 16 of 19 requirements satisfied, 2 partly satisfied and 1 not in scope; see the [final acceptance status](docs/validation/ACCEPTANCE.md#final-acceptance-status-2026-12-15-europelondon). A's Git evidence/grouping/Ollama pipeline, B's persistent review application and C's task service/worker are connected. The worker reads a configured local Git branch, freezes the required units, calls A and stores each successful result with its task progress in B's database. The extractor records changes; the analysis step proposes zero or more decisions.
+Implementation baseline: `main` at `8f53733` (PR #15); the program code has not changed since then. Documentation reviewed 2026-12-17. The proposed final status is 16 of 19 requirements satisfied, 2 partly satisfied and 1 not in scope; see the [final acceptance status](docs/validation/ACCEPTANCE.md#final-acceptance-status-2026-12-15-europelondon). A's Git evidence/grouping/Ollama pipeline, B's persistent review application and C's task service/worker are connected. The worker reads a configured local Git branch, freezes the required units, calls A and stores each successful result with its task progress in B's database. The extractor records changes; the analysis step proposes zero or more decisions.
 
 The B application stores analyses/evidence, preserves original proposals and human changes, and provides review, approved history/timeline with a decision map of shared evidence files, a cited-question interface and task/coverage interfaces. Schema migration and logical backup/restore are implemented. Its 2026-10-23 checks covered SQLite, native PostgreSQL 17.10, headless browsers and nine Docker Web/PostgreSQL 17.11 scenario groups; see [acceptance](docs/validation/ACCEPTANCE.md).
 
@@ -127,7 +127,7 @@ At the 2026-10-23 setup checkpoint, four pipeline files were imported selectivel
 | [Checked answers decision](docs/decisions/ADR-0008-local-model-checked-answers.md) | A small local model answers, and a second call checks each statement (Accepted) |
 | [Task-linked diagnostic logs decision](docs/decisions/ADR-0005-task-diagnostic-logs.md) | Standard-library structured logs (`text`/`json`), stages, events, exclusions and deferred observability tools (Accepted) |
 
-The existing engineering workbook remains unchanged. Its Architecture sheet still has pending drawing links; the Markdown views are drafts for review before updating that register.
+The engineering package in `docs/` is the October version and stays unchanged, so its Architecture sheet has no drawing links. The [architecture views](docs/architecture/ARCHITECTURE.md) describe the implemented system. The final requirement status and results are in the project workbook submitted for the final defence and in [acceptance](docs/validation/ACCEPTANCE.md).
 
 ## Run A+B+C with a real model
 
@@ -238,7 +238,7 @@ The browser check uses an installed Chrome/Edge browser headlessly, a disposable
 
 The workspace browser check additionally verifies timeline/questions/tasks using explicitly synthetic A/C adapters and checks normal unconnected behavior. Actual PostgreSQL checks without Docker are documented in the [runbook](docs/runbooks/LOCAL_RUN.md). Dependency versions are constrained by `constraints.txt`; the verified environment is Windows/Python 3.10.11, not a claim of cross-platform packaging verification.
 
-The review-only [Compose harness](compose.review.yaml) was built and run on 2026-10-23 against the user's manually started Docker engine. To reproduce its isolated checks, run `.venv/Scripts/python.exe -u -B -X utf8 scripts/verify_review_docker.py`; it requires running Docker, Compose 2.24.4+ and installed Chrome/Edge. It removes only its disposable project resources and leaves Desktop running. C's recorded scripted-runtime checks and the later real-model analysis-to-storage run have different scopes; real answering, complete-system backup/recovery and overall PoC acceptance remain open. No image publication is claimed. See the [runbook](docs/runbooks/LOCAL_RUN.md).
+The review-only [Compose harness](compose.review.yaml) was built and run on 2026-10-23 against the user's manually started Docker engine. To reproduce its isolated checks, run `.venv/Scripts/python.exe -u -B -X utf8 scripts/verify_review_docker.py`; it requires running Docker, Compose 2.24.4+ and installed Chrome/Edge. It removes only its disposable project resources and leaves Desktop running. This harness covers only the review application. Answers from the real model, backup and restore of the whole database, and the final acceptance were checked later, on 2026-12-15 and 2026-12-16; see [acceptance](docs/validation/ACCEPTANCE.md). No image publication is claimed. See the [runbook](docs/runbooks/LOCAL_RUN.md).
 
 ## Run Part A in Docker
 

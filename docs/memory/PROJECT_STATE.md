@@ -138,3 +138,7 @@ The fixes passed a second check, outdated sentences in ADR-0003 and ADR-0004 wer
 ## Addendum: setup from a ZIP file, 2026-12-16 (Europe/London)
 
 PR #14 was merged into `develop` (09d9ab7) and PR #15 into `main` (8f53733). The teacher now requires the source code in the submission; the team submits a ZIP. The README has a new quick start, `.env.example` selects a small sample repository shipped in `samples/`, and the setup was tested from an unpacked ZIP with an NVIDIA card, on CPU only and without a model. No application code changed. See the [session](sessions/2026-12-16-setup-from-zip.md).
+
+## Addendum: decisions accepted, 2026-12-17 (Europe/London)
+
+PR #16 was merged into `develop` (a5b2922) and PR #17 into `main` (27b6d71). The requester reported that all three members accept ADR-0001 to ADR-0008 (2026-12-16), so OF-39 is closed. The architecture document now describes the implemented system; only discussion exports are marked as not implemented. No application code changed. See the [session](sessions/2026-12-17-decision-acceptance.md).

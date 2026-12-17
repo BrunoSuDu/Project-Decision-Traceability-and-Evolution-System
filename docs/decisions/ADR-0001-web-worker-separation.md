@@ -5,11 +5,12 @@
 - **Decision:** the Web/API and the background analysis run as separate processes. They exchange data only through PostgreSQL.
 - **Why:** an analysis takes seconds to minutes and can fail. People must still be able to read and review decisions.
 - **Cost:** we must handle an interrupted worker ourselves, and one host has no failover.
-- **Current state:** implemented in `develop` at 878a3a0; interruption, restart and setup on a second computer were tested. Team acceptance is pending. The sections below are the original record, with outdated points corrected.
+- **Current state:** implemented in `develop` at 878a3a0; interruption, restart and setup on a second computer were tested. Accepted by the three members on 2026-12-16. The sections below are the original record, with outdated points corrected.
 
 ## Record and provenance
 
-- Status: Proposed; team acceptance pending.
+- Status: Accepted on 2026-12-16; Proposed before that.
+- Accepted by and when: Bruno Su Du, Amine Khalfallah and David Fernandes, 2026-12-16. Evidence: Bruno Su Du reported the agreement of all three members in chat; there is no separate written confirmation from each member ([session](../memory/sessions/2026-12-17-decision-acceptance.md)).
 - Recorded: 2026-10-23, Europe/London, during the authorized collaboration setup.
 - Proposed rationale: assistant-authored explanation for team review.
 - Requester identity: unconfirmed.

@@ -5,16 +5,16 @@
 - **Decision:** a small AI model on our own computer answers questions from approved decisions. A second call checks each statement.
 - **Why:** project data stays on our computer. When the model had to think first, it was slow and often failed.
 - **Cost:** two model calls per answer. The same small model does the check, so an answer can still be wrong.
-- **Current state:** implemented in `develop` at 878a3a0; 13 of 16 development questions were answered as expected. Team acceptance is pending.
+- **Current state:** implemented in `develop` at 878a3a0; 13 of 16 development questions were answered as expected. Accepted by the three members on 2026-12-16.
 
 ## Record and provenance
 
-- Record status: Proposed; team acceptance pending.
+- Record status: Accepted on 2026-12-16; Proposed before that.
 - Implementation: `pipeline/answer_questions.py` (`a-answer-prompts-v5`), `tests/test_answer_questions.py` and `tests/test_a_b_contract.py`, in `develop` at 878a3a0 (commit 6713674, PR #13).
 - Recorded at: 2026-12-15, Europe/London. This record was written after the implementation.
 - Decision occurred at: the local model has been used since the first version of the module (PR #10, November 2026); the second check was added on 2026-12-15.
 - Proposed by: requester (member B), with an AI assistant implementing the second check and writing this record. The first version of the module was written by member A (PR #10).
-- Accepted/rejected by and when: Pending.
+- Accepted by and when: Bruno Su Du, Amine Khalfallah and David Fernandes, 2026-12-16. Evidence: Bruno Su Du reported the agreement of all three members in chat; there is no separate written confirmation from each member ([session](../memory/sessions/2026-12-17-decision-acceptance.md)).
 - Original sources: [session](../memory/sessions/2026-12-15-answer-generation-fix.md), OF-38 in [OPEN_FINDINGS](../memory/OPEN_FINDINGS.md), [acceptance results](../validation/ACCEPTANCE.md#answer-generation-fix-of-38-and-end-to-end-run-2026-12-15-europelondon).
 - Builds on: [ADR-0001](ADR-0001-web-worker-separation.md) and [ADR-0002](ADR-0002-b-review-implementation.md).
 

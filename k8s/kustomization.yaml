@@ -1,4 +1,4 @@
-# Kubernetes deployment of the three-runtime PoC (VIEW-DEP; ADR-0004, Proposed).
+# Kubernetes deployment of the three-runtime PoC (VIEW-DEP; ADR-0004, Accepted).
 #   kubectl apply -k k8s        see docs/runbooks/K8S_RUNTIME.md
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization

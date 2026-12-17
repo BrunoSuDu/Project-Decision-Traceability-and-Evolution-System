@@ -5,11 +5,12 @@
 - **Decision:** a Python Web/API (FastAPI) with a plain HTML, CSS and JavaScript interface. Records are stored in a relational database, PostgreSQL in the full system. A person must approve a proposal before it enters the history.
 - **Why:** one language and no separate frontend build keep the system small. The AI makes mistakes, so a person decides what is history.
 - **Cost:** there is no login, so the reviewer's name is declared and not verified. Review takes time.
-- **Current state:** implemented in `develop` at 878a3a0 and tested with the real model and PostgreSQL. Team acceptance is pending. The sections below are the original record, with outdated points corrected.
+- **Current state:** implemented in `develop` at 878a3a0 and tested with the real model and PostgreSQL. Accepted by the three members on 2026-12-16. The sections below are the original record, with outdated points corrected.
 
 ## Record and provenance
 
-- Record status: Proposed for team integration; the requester approved proceeding with B's first usable flow. No A/C approval is claimed.
+- Record status: Accepted on 2026-12-16. Before that it was Proposed for team integration: the requester had approved proceeding with B's first usable flow, and no A/C approval was claimed.
+- Accepted by and when: Bruno Su Du, Amine Khalfallah and David Fernandes, 2026-12-16. Evidence: Bruno Su Du reported the agreement of all three members in chat; there is no separate written confirmation from each member ([session](../memory/sessions/2026-12-17-decision-acceptance.md)).
 - Original implementation checkpoint: local `feat/b-review-flow` working tree based on `8e3a933`, before publication; local Docker verification is recorded below.
 - B checkpoint verification: initial 21-check SQLite checkpoint retained; later 43-test checkpoint passed on native PostgreSQL 17.10 (39 passed/four skips on SQLite), plus 20 browser groups. Actual Docker Web/PostgreSQL 17.11 also passed nine build/runtime/browser/recovery/persistence groups with Linux Python 3.12.15. Those component checks did not exercise real A/C integration.
 - Recorded: 2026-10-23, Europe/London. This is a current implementation choice, not recovered historical rationale.

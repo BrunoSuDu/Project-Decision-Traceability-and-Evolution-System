@@ -1,6 +1,6 @@
 # Connect A/C to B's local application
 
-Status, 2026-10-29, implementation baseline `8cde777`: C's real task/coverage adapter and worker connect A's pipeline to B storage. Use [C runtime operation](C_RUNTIME.md) for the application. Approved-history answer generation remains unconnected. The [original B handoff](../planning/B_TO_AC_HANDOFF.md) is a dated planning checkpoint, not a list of still-missing C modules. Contract version is `0.1`, B schema version is `2`, and C separately tracks runtime schema version `1`; candidate/task concurrency versions are different again.
+Status, 2026-10-29, implementation baseline `8cde777`: C's real task/coverage adapter and worker connect A's pipeline to B storage. Use [C runtime operation](C_RUNTIME.md) for the application. Update, 2026-12-15: answers from approved history are connected when `ANALYZER_PROVIDER=ollama` ([ADR-0008](../decisions/ADR-0008-local-model-checked-answers.md)). The [original B handoff](../planning/B_TO_AC_HANDOFF.md) is a dated planning checkpoint, not a list of still-missing C modules. Contract version is `0.1`, B schema version is `2`, and C separately tracks runtime schema version `1`; candidate/task concurrency versions are different again.
 
 ## Analysis persistence
 
@@ -57,7 +57,7 @@ from task_runtime.__main__ import build_app
 app = build_app()
 ```
 
-Launch the integrated Web/API with `python -m task_runtime web`; launch its separate worker with `python -m task_runtime worker`. Both use the same configured database. `build_app()` supplies `Services(tasks=RuntimeTaskService(...), configuration_reference=...)`, leaving the answer provider unset. Standalone `python -m review_app serve`/`demo` still creates `Services()` with no integrations. Neither path automatically imports test adapters. A future real answer provider must be wired deliberately and meet the answer contract below.
+Launch the integrated Web/API with `python -m task_runtime web`; launch its separate worker with `python -m task_runtime worker`. Both use the same configured database. `build_app()` supplies `Services(answerer=make_answerer(config), tasks=RuntimeTaskService(...), configuration_reference=...)`. The answer provider is set with `ANALYZER_PROVIDER=ollama` and stays unset with the scripted provider. Standalone `python -m review_app serve`/`demo` still creates `Services()` with no integrations. Neither path automatically imports test adapters. Any other answer provider must be wired deliberately and meet the answer contract below.
 
 The Python port signatures are in `review_app/integrations.py`; return the typed model or its dictionary form. C must sanitize task errors before returning them. Adapter exceptions do not expose their message/credentials in HTTP responses. A/C adapters must bound network/worker-service timeouts; the current synchronous in-process port does not forcibly cancel arbitrary adapter code.
 

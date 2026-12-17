@@ -142,3 +142,7 @@ PR #14 was merged into `develop` (09d9ab7) and PR #15 into `main` (8f53733). The
 ## Addendum: decisions accepted, 2026-12-17 (Europe/London)
 
 PR #16 was merged into `develop` (a5b2922) and PR #17 into `main` (27b6d71). The requester reported that all three members accept ADR-0001 to ADR-0008 (2026-12-16), so OF-39 is closed. The architecture document now describes the implemented system; only discussion exports are marked as not implemented. No application code changed. See the [session](sessions/2026-12-17-decision-acceptance.md).
+
+## Addendum: outdated sentences corrected, 2026-12-17 (Europe/London)
+
+PR #18 was merged into `develop` (4e696e8) and PR #19 into `main` (aad3d2c). A teammate's check and a second search found sentences that still described finished work as open. They are corrected in the README, the runbooks, the B contract and ADR-0002. No application code changed. See the [session](sessions/2026-12-17-outdated-sentences.md).

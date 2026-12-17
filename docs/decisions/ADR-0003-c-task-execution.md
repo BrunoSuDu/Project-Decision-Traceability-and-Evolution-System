@@ -5,16 +5,17 @@
 - **Decision:** tasks are stored in PostgreSQL, and one worker does one task at a time. After an interruption, a person starts the Retry.
 - **Why:** a result and its progress are saved together, so a crash does not lose or duplicate decisions. No extra queue system is needed.
 - **Cost:** no parallel analysis. The worker must ask the database for new work.
-- **Current state:** implemented in `develop` at 878a3a0; 38 of 38 counted interruptions recovered without duplicates. The 16 December update at the end adds three changes: an update reads only new commits, a restart recovers tasks of every configuration, and a model call that times out is tried once more. Team acceptance is pending. The sections below are the original record, with outdated points corrected.
+- **Current state:** implemented in `develop` at 878a3a0; 38 of 38 counted interruptions recovered without duplicates. The 16 December update at the end adds three changes: an update reads only new commits, a restart recovers tasks of every configuration, and a model call that times out is tried once more. Accepted by the three members on 2026-12-16. The sections below are the original record, with outdated points corrected.
 
 ## Record and provenance
 
-- Record status: Proposed by member C; team acceptance pending.
+- Record status: Accepted on 2026-12-16; before that Proposed by member C.
+- Accepted by and when: Bruno Su Du, Amine Khalfallah and David Fernandes, 2026-12-16. Evidence: Bruno Su Du reported the agreement of all three members in chat; there is no separate written confirmation from each member ([session](../memory/sessions/2026-12-17-decision-acceptance.md)).
 - Implementation: `task_runtime/` package, `runtime.Dockerfile`, `compose.poc.yaml` (working tree based on develop, 2026-10-28).
 - Initial native verification: 12 C tests on SQLite and PostgreSQL 16.15; full suite 95/95 on PostgreSQL; native end-to-end run with Web + worker + PostgreSQL including `kill -9` recovery. Docker images were not built in that environment because the registry was unreachable.
 - Recorded at: 2026-10-28, Europe/Lisbon.
-- Proposed by: requester in role C, with an AI assistant implementing. Accepted by: Pending.
-- Builds on: [ADR-0001](ADR-0001-web-worker-separation.md) (Web/worker separation, still Proposed) and B's ports in `review_app/integrations.py`.
+- Proposed by: requester in role C, with an AI assistant implementing.
+- Builds on: [ADR-0001](ADR-0001-web-worker-separation.md) (Web/worker separation) and B's ports in `review_app/integrations.py`.
 
 Current implementation mapping, 2026-10-29: C's runtime is integrated at `8cde777`. The later [scripted Docker checkpoint](../validation/evidence/2026-10-28-c-docker-run.txt) and the subsequent real NVIDIA/Qwen 20-unit analysis-to-storage run extend the original native verification. Their different source/configuration scopes are in the [runtime guide](../runbooks/C_RUNTIME.md) and [acceptance plan](../validation/ACCEPTANCE.md). Execution does not change this record's Proposed status or establish team acceptance.
 
@@ -75,4 +76,4 @@ Three runtime gaps recorded in [OPEN_FINDINGS.md](../memory/OPEN_FINDINGS.md) we
    - *Relation to manual retry:* this single in-flight timeout retry happens before a task fails. Once a task enters `Failed`, it still waits for explicit human Retry exactly as decided in this ADR.
    - *Key stability:* `timeout`, `keep_alive`, retry count and `max_output_tokens` stay out of `describe()`, `RuntimeConfig.requested()`, `config_digest` and `analysis_key`, because they control whether a call completes rather than changing any accepted completed result (truncated outputs fail and are never stored).
 
-ADR status remains `Proposed` pending team acceptance (OF-39). See the [session](../memory/sessions/2026-12-16-runtime-gaps.md).
+When this update was written, the ADR was still `Proposed` (OF-39); it was accepted later the same day. See the [session](../memory/sessions/2026-12-16-runtime-gaps.md).

@@ -5,17 +5,18 @@
 - **Decision:** Docker Compose stays the main deployment. Kubernetes (minikube) is a second deployment of the same system.
 - **Why:** Kubernetes restarts failed parts automatically, keeps the data when the database pod is replaced, and takes its settings from outside the code. This supports NFR-01, NFR-03 and NFR-06.
 - **Cost:** two sets of deployment files. The real model runs in an Ollama container outside the cluster, so it must be started and stopped separately.
-- **Current state:** the deployment was tested on 5 December with a scripted model and on 16 December with the real model, both on the same Windows computer. The default `k8s/` files still use the scripted model; `k8s-real-model/` connects the real one. Another member has not run it. Team acceptance is pending. The sections below are the original record, with outdated points corrected.
+- **Current state:** the deployment was tested on 5 December with a scripted model and on 16 December with the real model, both on the same Windows computer. The default `k8s/` files still use the scripted model; `k8s-real-model/` connects the real one. Another member has not run it. Accepted by the three members on 2026-12-16. The sections below are the original record, with outdated points corrected.
 
 ## Record and provenance
 
-- Record status: Proposed. Team acceptance pending.
+- Record status: Accepted on 2026-12-16; Proposed before that.
+- Accepted by and when: Bruno Su Du, Amine Khalfallah and David Fernandes, 2026-12-16. Evidence: Bruno Su Du reported the agreement of all three members in chat; there is no separate written confirmation from each member ([session](../memory/sessions/2026-12-17-decision-acceptance.md)).
 - Implementation: `k8s/` (kustomize manifests and two helper scripts), the worker heartbeat in `task_runtime/worker.py`, `task_runtime/config.py` and `task_runtime/__main__.py`, six tests in `tests/test_c_runtime.py`, and `.gitattributes`. Recorded on branch `feat/k8s-deployment` before its commit; merged into `develop` on 2026-12-15 (PR #13).
 - Verification: minikube v1.39.0 (docker driver, Kubernetes v1.37.0, containerd) on the requester's Windows 11 PC, scripted provider, public sample source. Results under [Validation](#validation).
 - Revised the same day after an independent AI review; the review, the changes and their re-verification are under [Review and revision](#review-and-revision-2026-12-05), followed by a second review the same day and a [third](#third-review-2026-12-06) on 2026-12-06.
 - Recorded at: 2026-12-05, Europe/London.
 - Decision occurred at: 2026-12-05. The requester reported the course teacher's advice to add Kubernetes for experience and agreed the order Kubernetes, then observability, then answer-quality evaluation.
-- Proposed by: the requester (identity and team role unconfirmed in chat), with an AI assistant designing and implementing. Accepted by: Pending.
+- Proposed by: the requester (identity and team role unconfirmed in chat), with an AI assistant designing and implementing.
 - Builds on: [ADR-0001](ADR-0001-web-worker-separation.md) (Web/worker separation) and [ADR-0003](ADR-0003-c-task-execution.md) (database-backed tasks, one fenced worker). It adds a second deployment; it does not replace `compose.poc.yaml`.
 
 ## Context and traceability
@@ -164,4 +165,4 @@ To resolve OF-27 without requiring GPU passthrough into minikube's Docker driver
 - **Costs and limits:** operators must start and stop the external Ollama container alongside the cluster (it is not managed by `kubectl apply`); only one Ollama instance should hold the model in VRAM at a time on an 8 GiB GPU; and on Linux hosts the host-gateway address differs and has not been tested.
 - **Verification (`iacd-model` profile, Windows 11, minikube v1.39.0, Kubernetes v1.37.0, `qwen3.5:4b-q4_K_M`):** all pods Running with 0 unexpected restarts; initial 5/5 real-model analysis completed (`synthetic=false`, `actual_model=qwen3.5:4b-q4_K_M`, 69.5 s cold-start call without tripping liveness); 2 approved sample candidates supported 1 cited answer and 1 `insufficient_evidence` response; AC-08 update detection read 1 of 5 commits via W1 plan reuse; AC-13 force-deleted worker recovery completed on retry with 0 duplicates and kept W1 plan reuse working after the replacement pod re-cloned the repository; stopping Ollama kept browsing up, returned 503 for questions and failed a new task cleanly with `provider_unavailable`, then Retry succeeded once Ollama restarted.
 
-ADR status remains `Proposed` pending team acceptance (OF-39). See [K8S_RUNTIME.md](../runbooks/K8S_RUNTIME.md) and the [session](../memory/sessions/2026-12-16-runtime-gaps.md).
+When this update was written, the ADR was still `Proposed` (OF-39); it was accepted later the same day. See [K8S_RUNTIME.md](../runbooks/K8S_RUNTIME.md) and the [session](../memory/sessions/2026-12-16-runtime-gaps.md).
